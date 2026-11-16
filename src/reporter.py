@@ -4,7 +4,7 @@ from datetime import datetime
 import pandas as pd
 
 from src.core.config import REPORT_DIR
-from src.validation.check_report import QualityReport
+from src.core.models import QualityReport
 
 # file timestamp
 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:-3]

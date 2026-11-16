@@ -8,8 +8,10 @@ from requests.exceptions import ConnectionError, HTTPError, Timeout
 
 from src.core.config import Coingecko as cg_api
 
+log = logging.getLogger(__name__)
 
-def get_api_key(log: logging.Logger) -> str | None:
+
+def get_api_key() -> str | None:
     if not cg_api.api_key:
         log.warning(
             "No COINGECKO_API_KEY found in .env - falling back to the public"

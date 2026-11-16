@@ -9,19 +9,19 @@ import requests
 from requests.exceptions import HTTPError
 
 from src.api_client.coingecko.http import get_api_key, retry_action
-from src.core.config import TrackerConfig
+from src.core.config import PipelineConfig
+
+log = logging.getLogger(__name__)
 
 
-def _get(
-    endpoint: str, params: dict | None, config: TrackerConfig, log: logging.Logger
-) -> dict | None:
+def _get(endpoint: str, params: dict | None, config: PipelineConfig) -> dict | None:
     """Returns the parsed JSON dict on success, or None
     if the endpoint failed after all retries.
     We deliberately should not raise here: one bad coin_id
     should never crash a 10-coin batch job.
     """
     params = dict(params or {})
-    api_key = get_api_key(log)
+    api_key = get_api_key()
 
     if api_key:
         params["x_cg_demo_api_key"] = api_key
@@ -53,11 +53,7 @@ def _get(
 
 
 def get_markets(
-    coin_ids: list[str],
-    vs_currency: str = "usd",
-    *,
-    config: TrackerConfig,
-    log: logging.Logger,
+    coin_ids: list[str], vs_currency: str = "usd", *, config: PipelineConfig
 ) -> dict | list[dict] | None:
     """
     Fetch flat markets data (price, market cap, 24h/7d change) for multiple coins in one call
@@ -70,12 +66,10 @@ def get_markets(
         "sparkline": "false",
     }
     log.info("Fetching market data for %d coins", len(coin_ids))
-    return _get("/coins/markets", params, config, log)
+    return _get("/coins/markets", params, config)
 
 
-def get_coin_detail(
-    coin_id: str, config: TrackerConfig, log: logging.Logger
-) -> dict | None:
+def get_coin_detail(coin_id: str, config: PipelineConfig) -> dict | None:
     """Fetch deeply nested detail data for one coin - community stats, developer stats,
     and per-currency nested pricing."""
     params = {
@@ -87,11 +81,11 @@ def get_coin_detail(
         "sparkline": "false",
     }
     log.info("- fetching detail data for '%s'", coin_id)
-    return _get(coin_id, params, config, log)
+    return _get(coin_id, params, config)
 
 
 def get_coin_details_batch(
-    coin_ids: list[str], config: TrackerConfig, log: logging.Logger
+    coin_ids: list[str], config: PipelineConfig
 ) -> dict[str, dict | None]:
     """Fetch one coin detail for Multiple coins, one request per coin
     (this endpoint doesnt support batching - a real API limitation).
@@ -99,5 +93,5 @@ def get_coin_details_batch(
     results: dict[str, dict | None] = {}
     log.info("Fetching %d coin details in batch: '%s'", len(coin_ids), coin_ids)
     for coin_id in coin_ids:
-        results[coin_id] = get_coin_detail(coin_id, config, log)
+        results[coin_id] = get_coin_detail(coin_id, config)
     return results

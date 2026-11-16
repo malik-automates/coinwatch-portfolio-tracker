@@ -1,5 +1,12 @@
-"src/core"
+"""
+src/core/config.py
+─────────────
+All settings the application needs to run successfully
+"""
 
+from __future__ import annotations
+
+import argparse
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -68,17 +75,16 @@ class Coingecko:
 
 
 # ========================================
-#  PORTFOLIO TRACKER CONFIG
+#  PIPELINE CONFIG
 # ========================================
-@dataclass
-class TrackerConfig:
+@dataclass(frozen=True)
+class PipelineConfig:
     """
     Central configuration for the ETL tracker pipeline.
     """
 
+    # ── environment & paths ───────────────────────────────────────────────
     env: str = "development"  # "development", production" or "staging"
-
-    # dir path
     data_dir: Path = DATA_DIR
     final_dir: Path = FINAL_DIR
     processed_dir: Path = PROCESSED_DIR
@@ -86,25 +92,29 @@ class TrackerConfig:
     raw_dir: Path = RAW_DIR
     log_dir: Path = LOG_DIR
     report_dir: Path = REPORT_DIR
+    watchlist_file: Path = RAW_WATCHLIST_HOLDING_FILEPATH
 
-    # file name
-    watchlist_filename: Path = RAW_WATCHLIST_HOLDING_FILEPATH
-
-    # watchlist holding
+    # ── portfolio ───────────────────────────────────────────────
     columns: Columns = field(default_factory=Columns)
-    label: str = "Watchlist"
-
-    # coingecko
     coingecko: Coingecko = field(default_factory=Coingecko)
 
-    # output validation
-    output_format: str = "csv"  # "csv", "json" or "xlsx"
+    # ── behaviour ─────────────────────────────────────────────────────────
+    vs_currency: str = "usd"
+    output_format: str = "csv"  # csv | json
     skip_validation: bool = False
+    skip_excel: bool = False
+    push_sheets: bool = False
+    sheet_name: str = "CoinWatch Portfolio"
+    dry_run: bool = False
+    log_level: str = "INFO"
 
-    # Validation threshold
+    # ── validation thresholds ───────────────────────────────────────────────
+    validate_raw: str = "raw"
+    validate_output: str = "output"
     max_missing_rate: float = 0.10  # Fail if >10% for critical column missing
     min_rows_expected: int = 12  # Fail if if the output is lesser than this
-    quantity_must_be_positive: bool = True  # Fail if quantity is negative
+    max_failed_coin_pct: float = 0.30  # fatal if more than 30% of coins not found
+    max_data_age_hours: float = 6.0  # warn if API data is older than this
 
     def __post_init__(self):
         """Create output directories on init."""
@@ -117,97 +127,17 @@ class TrackerConfig:
         ]:
             d.mkdir(parents=True, exist_ok=True)
 
-    @property
-    def raw_watchlist_filepath(self) -> Path:
-        return self.raw_dir / self.watchlist_filename
-
-
-# ================================================
-# WATCHLIST SIMULATION DATA
-# ================================================
-WATCHLIST = [
-    {
-        "coin_id": "bitcoin",
-        "ticker": "BTC",
-        "category": "Layer1",
-        "quantity_held": 0.45,
-        "avg_purchase_price_usd": 38000.00,
-    },
-    {
-        "coin_id": "ethereum",
-        "ticker": "eth",
-        "category": "Layer1",
-        "quantity_held": 6.2,
-        "avg_purchase_price_usd": 2200.00,
-    },  # lowercase ticker — inconsistent casing
-    {
-        "coin_id": "solana",
-        "ticker": "SOL",
-        "category": "Layer1",
-        "quantity_held": 120,
-        "avg_purchase_price_usd": "",
-    },  # missing purchase price
-    {
-        "coin_id": "cardano",
-        "ticker": "ADA",
-        "category": "layer1",
-        "quantity_held": 5000,
-        "avg_purchase_price_usd": 0.38,
-    },  # inconsistent category casing
-    {
-        "coin_id": "ripple",
-        "ticker": "XRP",
-        "category": "Payments",
-        "quantity_held": 8000,
-        "avg_purchase_price_usd": 0.55,
-    },
-    {
-        "coin_id": "dogecoin",
-        "ticker": "DOGE",
-        "category": "Meme",
-        "quantity_held": -1500,
-        "avg_purchase_price_usd": 0.08,
-    },  # invalid negative quantity
-    {
-        "coin_id": "chainlink",
-        "ticker": "LINK",
-        "category": "Oracle",
-        "quantity_held": 300,
-        "avg_purchase_price_usd": 14.50,
-    },
-    {
-        "coin_id": "polkadot",
-        "ticker": "DOT",
-        "category": "Layer1",
-        "quantity_held": 900,
-        "avg_purchase_price_usd": 6.80,
-    },
-    {
-        "coin_id": "litecoin",
-        "ticker": "LTC",
-        "category": "Payments",
-        "quantity_held": 40,
-        "avg_purchase_price_usd": 72.00,
-    },
-    {
-        "coin_id": "avalanche-2",
-        "ticker": "AVAX",
-        "category": "Layer1",
-        "quantity_held": 150,
-        "avg_purchase_price_usd": 28.00,
-    },
-    {
-        "coin_id": "bitcoin",
-        "ticker": "BTC",
-        "category": "Layer1",
-        "quantity_held": 0.45,
-        "avg_purchase_price_usd": 38000.00,
-    },  # duplicate row (client pasted twice)
-    {
-        "coin_id": "shiba-inu-typo",
-        "ticker": "SHIB",
-        "category": "Meme",
-        "quantity_held": 900000,
-        "avg_purchase_price_usd": 0.00002,
-    },  # intentionally bad coin_id — API will 404 on this
-]
+    @classmethod
+    def from_args(cls, args: argparse.Namespace) -> PipelineConfig:
+        """Translate CLI arguments into a config. Keeps argparse out of the pipeline."""
+        return cls(
+            env=args.env,
+            vs_currency=args.currency,
+            output_format=args.output_format,
+            skip_validation=args.skip_validation,
+            skip_excel=args.skip_excel,
+            push_sheets=args.push_sheets,
+            sheet_name=args.sheet_name,
+            dry_run=args.dry_run,
+            log_level=args.log_level,
+        )

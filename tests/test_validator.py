@@ -2,13 +2,13 @@ import logging
 
 import pandas as pd
 
-from src.core.config import TrackerConfig
+from src.core.config import PipelineConfig
 from src.validation import validator
 from src.validation.check_report import QualityReport
 
 
 def _config(tmp_path):
-    return TrackerConfig(
+    return PipelineConfig(
         data_dir=tmp_path / "data",
         final_dir=tmp_path / "final",
         processed_dir=tmp_path / "processed",

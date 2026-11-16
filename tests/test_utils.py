@@ -5,13 +5,13 @@ import os
 import pandas as pd
 import pytest
 
-from src.api_client import utils
-from src.core.config import TrackerConfig
+from src.utils import coingecko_utils
+from src.core.config import PipelineConfig
 
 
 @pytest.fixture
 def config(tmp_path):
-    return TrackerConfig(
+    return PipelineConfig(
         data_dir=tmp_path / "data",
         final_dir=tmp_path / "final",
         processed_dir=tmp_path / "processed",
@@ -31,7 +31,9 @@ def logger():
 @pytest.fixture
 def holdings(monkeypatch):
     frame = pd.DataFrame({"coin_id": ["ethereum", "bitcoin", "bitcoin"]})
-    monkeypatch.setattr(utils, "load_watchlist_holding", lambda filename, log: frame)
+    monkeypatch.setattr(
+        coingecko_utils, "load_watchlist_holding", lambda filename, log: frame
+    )
     return frame
 
 
@@ -66,9 +68,9 @@ def test_default_cache_miss_fetches_transforms_and_caches(
         requested_ids.extend(coin_ids)
         return records
 
-    monkeypatch.setattr(utils, "get_markets", fake_get_markets)
+    monkeypatch.setattr(coingecko_utils, "get_markets", fake_get_markets)
 
-    result = utils.get_coingecko_markets(config=config, log=logger)
+    result = coingecko_utils.get_coingecko_markets(config=config, log=logger)
 
     assert requested_ids == ["bitcoin", "ethereum"]
     assert result == [
@@ -101,38 +103,50 @@ def test_cache_hit_returns_cached_records_without_loading_or_fetching(
     def unexpected_call(*args, **kwargs):
         pytest.fail("A valid cache hit should not load holdings or call the API")
 
-    monkeypatch.setattr(utils, "load_watchlist_holding", unexpected_call)
-    monkeypatch.setattr(utils, "get_markets", unexpected_call)
+    monkeypatch.setattr(coingecko_utils, "load_watchlist_holding", unexpected_call)
+    monkeypatch.setattr(coingecko_utils, "get_markets", unexpected_call)
 
-    assert utils.get_coingecko_markets(config=config, log=logger) == cached
+    assert coingecko_utils.get_coingecko_markets(config=config, log=logger) == cached
 
 
 def test_coins_type_returns_validator_compatible_ids_and_caches(
     monkeypatch, config, logger, holdings
 ):
-    monkeypatch.setattr(utils, "get_markets", lambda *args, **kwargs: _market_records())
+    monkeypatch.setattr(
+        coingecko_utils, "get_markets", lambda *args, **kwargs: _market_records()
+    )
 
     expected = [
         {"id": "bitcoin", "symbol": "btc"},
         {"id": "ethereum", "symbol": "eth"},
     ]
-    assert utils.get_coingecko_markets(type="coins", config=config, log=logger) == expected
+    assert (
+        coingecko_utils.get_coingecko_markets(type="coins", config=config, log=logger)
+        == expected
+    )
     assert json.loads((config.cache_dir / "coins.json").read_text()) == expected
 
     monkeypatch.setattr(
-        utils,
+        coingecko_utils,
         "get_markets",
         lambda *args, **kwargs: pytest.fail("Coin list should be served from cache"),
     )
-    assert utils.get_coingecko_markets(type="coins", config=config, log=logger) == expected
+    assert (
+        coingecko_utils.get_coingecko_markets(type="coins", config=config, log=logger)
+        == expected
+    )
 
 
 def test_price_type_writes_timestamped_cache_and_returns_price_fields(
     monkeypatch, config, logger, holdings
 ):
-    monkeypatch.setattr(utils, "get_markets", lambda *args, **kwargs: _market_records())
+    monkeypatch.setattr(
+        coingecko_utils, "get_markets", lambda *args, **kwargs: _market_records()
+    )
 
-    result = utils.get_coingecko_markets(type="price", config=config, log=logger)
+    result = coingecko_utils.get_coingecko_markets(
+        type="price", config=config, log=logger
+    )
 
     assert result == [
         {"coin_id": "bitcoin", "ticker": "btc", "current_price": 65000},
@@ -150,37 +164,37 @@ def test_price_type_uses_most_recent_price_cache(monkeypatch, config, logger):
     os.utime(older, (100, 100))
     os.utime(latest, (200, 200))
     monkeypatch.setattr(
-        utils,
+        coingecko_utils,
         "get_markets",
         lambda *args, **kwargs: pytest.fail("Existing price cache should be used"),
     )
 
-    assert utils.get_coingecko_markets(type="price", config=config, log=logger) == [
-        {"coin_id": "new"}
-    ]
+    assert coingecko_utils.get_coingecko_markets(
+        type="price", config=config, log=logger
+    ) == [{"coin_id": "new"}]
 
 
 def test_api_failure_returns_none_without_creating_cache(
     monkeypatch, config, logger, holdings
 ):
-    monkeypatch.setattr(utils, "get_markets", lambda *args, **kwargs: None)
+    monkeypatch.setattr(coingecko_utils, "get_markets", lambda *args, **kwargs: None)
 
-    assert utils.get_coingecko_markets(config=config, log=logger) is None
+    assert coingecko_utils.get_coingecko_markets(config=config, log=logger) is None
     assert list(config.cache_dir.iterdir()) == []
 
 
 def test_empty_api_response_is_cached_as_an_empty_list(
     monkeypatch, config, logger, holdings
 ):
-    monkeypatch.setattr(utils, "get_markets", lambda *args, **kwargs: [])
+    monkeypatch.setattr(coingecko_utils, "get_markets", lambda *args, **kwargs: [])
 
-    assert utils.get_coingecko_markets(config=config, log=logger) == []
+    assert coingecko_utils.get_coingecko_markets(config=config, log=logger) == []
     assert json.loads((config.cache_dir / "markets.json").read_text()) == []
 
 
 def test_invalid_type_raises_value_error(config, logger):
     with pytest.raises(ValueError, match="Unsupported market cache type"):
-        utils.get_coingecko_markets(type="unknown", config=config, log=logger)
+        coingecko_utils.get_coingecko_markets(type="unknown", config=config, log=logger)
 
 
 @pytest.mark.parametrize(
@@ -195,4 +209,4 @@ def test_invalid_cache_contents_are_reported(config, logger, contents):
     (config.cache_dir / "markets.json").write_text(contents)
 
     with pytest.raises((json.JSONDecodeError, ValueError)):
-        utils.get_coingecko_markets(config=config, log=logger)
+        coingecko_utils.get_coingecko_markets(config=config, log=logger)

@@ -56,6 +56,5 @@ def inspect_watchlist_data(
     report.append(df.head(5).to_string())
 
     report.append(f"\n{divider}\n")
-    
 
     return report

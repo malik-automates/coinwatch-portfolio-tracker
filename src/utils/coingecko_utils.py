@@ -5,12 +5,12 @@ from pathlib import Path
 from typing import Any
 
 from src.api_client.coingecko.fetcher import get_markets
-from src.core.config import TrackerConfig
-from src.ingestion.loader import load_watchlist_holding
+from src.core.config import PipelineConfig
+from src.extract import load_watchlist
 
 
 def get_coingecko_markets(
-    type: str = "default", *, config: TrackerConfig, log: logging.Logger
+    type: str = "default", *, config: PipelineConfig, log: logging.Logger
 ) -> list[dict[str, Any]] | None:
     """Return CoinGecko market data from cache or fetch it when the cache is absent.
 
@@ -57,7 +57,7 @@ def get_coingecko_markets(
         return read_json(filepath)
 
     log.info("No cache found for market type '%s' - fetching markets externally", type)
-    holdings = load_watchlist_holding(config.raw_watchlist_filepath, log)
+    holdings = load_watchlist(config.watchlist_file, log)
     coin_ids = sorted(set(holdings[config.columns.coin_id]))
     results = get_markets(coin_ids, config=config, log=log)
     if results is None:

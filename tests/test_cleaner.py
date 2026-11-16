@@ -1,12 +1,12 @@
 import pandas as pd
 from pandas.testing import assert_frame_equal
 
-from src.cleaning.cleaner import clean_watchlist
-from src.core.config import TrackerConfig
+from src.transform.cleaner import clean_watchlist
+from src.core.config import PipelineConfig
 
 
 def _config(tmp_path):
-    return TrackerConfig(
+    return PipelineConfig(
         data_dir=tmp_path / "data",
         final_dir=tmp_path / "final",
         processed_dir=tmp_path / "processed",

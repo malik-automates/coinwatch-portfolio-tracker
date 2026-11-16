@@ -4,7 +4,7 @@ import logging
 import requests
 
 from src.api_client.coingecko import fetcher, http
-from src.core.config import Coingecko, TrackerConfig
+from src.core.config import Coingecko, PipelineConfig
 
 
 def _response(status_code: int, payload: object) -> requests.Response:
@@ -14,8 +14,8 @@ def _response(status_code: int, payload: object) -> requests.Response:
     return response
 
 
-def _config(tmp_path) -> TrackerConfig:
-    return TrackerConfig(
+def _config(tmp_path) -> PipelineConfig:
+    return PipelineConfig(
         data_dir=tmp_path / "data",
         final_dir=tmp_path / "final",
         processed_dir=tmp_path / "processed",
