@@ -50,7 +50,6 @@ def retry_action(
     action: Callable[[], T],
     *,
     description: str = "",
-    log: logging.Logger,
     retries: int = 3,
     backoff_base: float = 2,
 ) -> T:
