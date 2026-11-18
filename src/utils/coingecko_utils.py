@@ -8,9 +8,11 @@ from src.api_client.coingecko.fetcher import get_markets
 from src.core.config import PipelineConfig
 from src.extract import load_watchlist
 
+log = logging.getLogger(__name__)
+
 
 def get_coingecko_markets(
-    type: str = "default", *, config: PipelineConfig, log: logging.Logger
+    type: str = "default", *, config: PipelineConfig
 ) -> list[dict[str, Any]] | None:
     """Return CoinGecko market data from cache or fetch it when the cache is absent.
 
@@ -57,9 +59,9 @@ def get_coingecko_markets(
         return read_json(filepath)
 
     log.info("No cache found for market type '%s' - fetching markets externally", type)
-    holdings = load_watchlist(config.watchlist_file, log)
+    holdings = load_watchlist(config.watchlist_file)
     coin_ids = sorted(set(holdings[config.columns.coin_id]))
-    results = get_markets(coin_ids, config=config, log=log)
+    results = get_markets(coin_ids, config=config)
     if results is None:
         log.info("Error failed to fetch markets from CoinGecko")
         return None
