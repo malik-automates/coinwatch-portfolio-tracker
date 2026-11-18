@@ -45,7 +45,6 @@ def _get(endpoint: str, params: dict | None, config: PipelineConfig) -> dict | N
 
     result = retry_action(
         __get,
-        log=log,
         retries=config.coingecko.max_retries,
         backoff_base=config.coingecko.backoff_base_seconds,
     )
@@ -81,7 +80,7 @@ def get_coin_detail(coin_id: str, config: PipelineConfig) -> dict | None:
         "sparkline": "false",
     }
     log.info("- fetching detail data for '%s'", coin_id)
-    return _get(coin_id, params, config)
+    return _get(f"coins/{coin_id}", params, config)
 
 
 def get_coin_details_batch(
