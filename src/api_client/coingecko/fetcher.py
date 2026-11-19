@@ -4,6 +4,7 @@ fetch all necessary coingecko market
 """
 
 import logging
+from typing import TypeVar, cast
 
 import requests
 from requests.exceptions import HTTPError
@@ -12,9 +13,10 @@ from src.api_client.coingecko.http import get_api_key, retry_action
 from src.core.config import PipelineConfig
 
 log = logging.getLogger(__name__)
+T = TypeVar("T")
 
 
-def _get(endpoint: str, params: dict | None, config: PipelineConfig) -> dict | None:
+def _get(endpoint: str, params: dict | None, config: PipelineConfig) -> T | None: # type: ignore
     """Returns the parsed JSON dict on success, or None
     if the endpoint failed after all retries.
     We deliberately should not raise here: one bad coin_id
@@ -28,10 +30,10 @@ def _get(endpoint: str, params: dict | None, config: PipelineConfig) -> dict | N
 
     url = f"{config.coingecko.base_url.rstrip('/')}/{endpoint.lstrip('/')}"
 
-    def __get() -> dict | None:
+    def __get() -> T | None:
         response = requests.get(url, params=params, timeout=15)
         if response.status_code == 200:
-            return response.json()
+            return cast(T, response.json())
         elif response.status_code == 429:
             raise HTTPError(f"Rate Limited (429) on {endpoint}", response=response)
         elif response.status_code == 404:
@@ -53,7 +55,7 @@ def _get(endpoint: str, params: dict | None, config: PipelineConfig) -> dict | N
 
 def get_markets(
     coin_ids: list[str], vs_currency: str = "usd", *, config: PipelineConfig
-) -> dict | list[dict] | None:
+) -> list[dict] | None:
     """
     Fetch flat markets data (price, market cap, 24h/7d change) for multiple coins in one call
     """
