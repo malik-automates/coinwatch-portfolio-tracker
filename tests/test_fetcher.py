@@ -6,6 +6,8 @@ import requests
 from src.api_client.coingecko import fetcher, http
 from src.core.config import Coingecko, PipelineConfig
 
+log = logging.getLogger(__name__)
+
 
 def _response(status_code: int, payload: object) -> requests.Response:
     response = requests.Response()
@@ -38,14 +40,13 @@ def test_get_markets_passes_expected_request_arguments(monkeypatch, tmp_path):
         return _response(200, [{"id": "bitcoin", "current_price": 65000}])
 
     monkeypatch.setattr(fetcher.requests, "get", fake_get)
-    monkeypatch.setattr(fetcher, "get_api_key", lambda log: "demo-key")
+    monkeypatch.setattr(fetcher, "get_api_key", lambda: "demo-key")
     monkeypatch.setattr(http, "_throttle", lambda: None)
 
     result = fetcher.get_markets(
         ["bitcoin", "ethereum"],
         "eur",
         config=_config(tmp_path),
-        log=logging.getLogger("test.fetcher"),
     )
 
     assert result == [{"id": "bitcoin", "current_price": 65000}]
@@ -69,13 +70,12 @@ def test_get_coin_detail_returns_none_for_not_found(monkeypatch, tmp_path, caplo
         "get",
         lambda *args, **kwargs: _response(404, {"error": "missing"}),
     )
-    monkeypatch.setattr(fetcher, "get_api_key", lambda log: None)
+    monkeypatch.setattr(fetcher, "get_api_key", lambda: None)
     monkeypatch.setattr(http, "_throttle", lambda: None)
 
     result = fetcher.get_coin_detail(
         "unknown-coin",
         _config(tmp_path),
-        logging.getLogger("test.fetcher"),
     )
 
     assert result is None
@@ -91,18 +91,18 @@ def test_get_coin_detail_sends_detail_query(monkeypatch, tmp_path):
         return _response(200, payload)
 
     monkeypatch.setattr(fetcher.requests, "get", fake_get)
-    monkeypatch.setattr(fetcher, "get_api_key", lambda log: None)
+    monkeypatch.setattr(fetcher, "get_api_key", lambda: None)
     monkeypatch.setattr(http, "_throttle", lambda: None)
 
     result = fetcher.get_coin_detail(
         "ethereum",
         _config(tmp_path),
-        logging.getLogger("test.fetcher"),
+        # logging.getLogger("test.fetcher"),
     )
 
     assert result == payload
     assert captured == {
-        "url": "https://api.example.test/v3/ethereum",
+        "url": "https://api.example.test/v3/coins/ethereum",
         "params": {
             "localization": "false",
             "tickers": "false",
@@ -129,14 +129,13 @@ def test_get_markets_retries_a_rate_limit_with_a_new_request(monkeypatch, tmp_pa
         return next(responses)
 
     monkeypatch.setattr(fetcher.requests, "get", fake_get)
-    monkeypatch.setattr(fetcher, "get_api_key", lambda log: "demo-key")
+    monkeypatch.setattr(fetcher, "get_api_key", lambda: "demo-key")
     monkeypatch.setattr(http, "_throttle", lambda: None)
     monkeypatch.setattr(http.time, "sleep", lambda seconds: None)
 
     result = fetcher.get_markets(
         ["bitcoin"],
         config=_config(tmp_path),
-        log=logging.getLogger("test.fetcher"),
     )
 
     assert result == [{"id": "bitcoin"}]
@@ -155,13 +154,12 @@ def test_get_coin_details_batch_keeps_results_for_each_coin(monkeypatch, tmp_pat
         "get",
         lambda *args, **kwargs: next(responses),
     )
-    monkeypatch.setattr(fetcher, "get_api_key", lambda log: None)
+    monkeypatch.setattr(fetcher, "get_api_key", lambda: None)
     monkeypatch.setattr(http, "_throttle", lambda: None)
 
     result = fetcher.get_coin_details_batch(
         ["bitcoin", "unknown-coin"],
         _config(tmp_path),
-        logging.getLogger("test.fetcher"),
     )
 
     assert result == {"bitcoin": {"id": "bitcoin"}, "unknown-coin": None}
