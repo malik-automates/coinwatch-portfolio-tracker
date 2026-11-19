@@ -37,11 +37,19 @@ TRACKER_LOG_FILEPATH = LOG_DIR / "tracker.log"
 # ====================================
 @dataclass
 class Columns:
+    # base columns
     coin_id: str = "coin_id"
     ticker: str = "ticker"
     category: str = "category"
     quantity: str = "quantity_held"
     avg_purchase: str = "avg_purchase_price_usd"
+
+    # enriched columns
+    current_position_value_usd: str = "current_position_value_usd"
+    cost_basis_usd: str = "cost_basis_usd"
+    unrealized_pl_usd: str = "unrealized_pl_usd"
+    unrealized_pl_pct: str = "unrealized_pl_pct"
+    allocation_pct: str = "allocation_pct"
 
     valid_categories: list[str] = field(
         default_factory=lambda: ["Layer 1", "Meme", "Payments", "Oracle"]
