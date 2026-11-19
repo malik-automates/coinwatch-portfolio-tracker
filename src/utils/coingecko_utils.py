@@ -4,6 +4,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
+
 from src.api_client.coingecko.fetcher import get_markets
 from src.core.config import PipelineConfig
 from src.extract import load_watchlist
@@ -92,3 +94,58 @@ def get_coingecko_markets(
 
     cache_filepath = write_json(data)
     return read_json(cache_filepath)
+
+
+def load_flat_json(data: list[dict] | None, *, name: str) -> pd.DataFrame:
+    """
+    Load a JSON file that is a simple list of dicts.
+    Structure: [{"id": 1, "name": "..."}, {"id": 2, ...}, ...]
+
+    pd.DataFrame(list_of_dicts) is the cleanest approach here.
+    """
+    df = pd.DataFrame()
+    if data is None:
+        log.info("%s returns empty data - loading to dataframe has been skipped", name)
+        return df
+
+    if not isinstance(data, list):
+        raise TypeError(
+            f"Expected a JSON list got {type(data).__name__}."
+            "Try load_nested_json() instead"
+        )
+    df = pd.DataFrame(data)
+    log.info("'%s' loaded -> %d rows x %d cols", name, *df.shape)
+    return df
+
+
+def load_nested_json(raw: dict[str, Any], *, name: str) -> pd.DataFrame:
+    """
+    Load a nested JSON and flatten it with pd.json_normalize().
+
+    WHY json_normalize?
+    When a JSON record has nested dicts like:
+        {"customer_id": "C01", "contact": {"email": "x@y.com", "phone": "..."}}
+
+    pd.json_normalize() flattens it to:
+        customer_id | contact.email | contact.phone
+        C01         | x@y.com       | 555-1234
+
+    That flat structure is what pandas (and clients) can actually work with.
+
+    Args:
+        data:    the nested JSON data
+        records_key: The dict key whose value is the list of records.
+                        e.g. "customers" in {"meta": {...}, "customers": [...]}
+        name:   the name of the data or file to be loaded
+    """
+    if not isinstance(raw, dict):
+        raise TypeError(
+            f"Expected a dict list, got {type(raw).__name__}.Try loading_nested_json"
+        )
+    df = pd.json_normalize([{"coin": key, **value} for key, value in raw.items()])
+    log.info(
+        "Nested JSON '%s' [key='%s'] noramlized -> %d rows x %d cols",
+        name,
+        *df.shape,
+    )
+    return df
