@@ -3,7 +3,7 @@ import pandas as pd
 from src.core.config import PipelineConfig
 
 
-def clean_watchlist(watchlist_df: pd.DataFrame, config: PipelineConfig) -> pd.DataFrame:
+def clean_portfolio(watchlist_df: pd.DataFrame, config: PipelineConfig) -> pd.DataFrame:
     df = dedup(watchlist_df, config)
     df = handle_missing_value(df, config)
     df = handle_negative_qty(df, config)

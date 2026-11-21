@@ -45,6 +45,7 @@ class Columns:
     avg_purchase: str = "avg_purchase_price_usd"
 
     # enriched columns
+    current_price_usd: str = "current_price_usd"
     current_position_value_usd: str = "current_position_value_usd"
     cost_basis_usd: str = "cost_basis_usd"
     unrealized_pl_usd: str = "unrealized_pl_usd"

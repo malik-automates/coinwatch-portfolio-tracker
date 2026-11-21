@@ -67,7 +67,7 @@ class RawSources:
     """Output of extract(): untouched source data"""
 
     watchlist_df: pd.DataFrame
-    markets_json: dict | list[dict] | None
+    markets_json: list[dict] | None
     details_by_id: dict[str, dict | None]
 
 

@@ -11,10 +11,8 @@ Both return True/False. They do NOT raise and do NOT stop the pipeline.
 
 import logging
 
-import pandas as pd
-
 from src.core.config import PipelineConfig
-from src.core.models import QualityReport, RawSources, TransformResult
+from src.core.models import QualityReport
 from src.validation.validator import validate_output, validate_raw
 
 log = logging.getLogger(__name__)
@@ -23,26 +21,46 @@ log = logging.getLogger(__name__)
 def validate_holding(
     type: str = "",
     *,
-    raw: RawSources,
-    output: TransformResult,
     config: PipelineConfig,
     report: QualityReport,
 ) -> bool:
     passed = True
+
     if type not in ("raw", "output"):
         log.error(
-            "ValueError: Invalid validation type: %s, expecting ['raw', 'output']"
+            "ValueError: Invalid Validation Type: %s, expecting ['raw', 'output']"
         )
         passed = False
 
+        def print_msg(tmsg, fmsg):
+            return tmsg if passed else fmsg
+
     if config.validate_raw == type:
-        log.info("── VALIDATING RAW HOLDING ─────────────────────────────────────────")
+        log.info("── VALIDATING RAW HOLDINGS ─────────────────────────────────────────")
 
         is_passed = validate_raw(config=config, report=report)
         passed = is_passed
 
         report.validation_passed = passed
-        log.info("✅ Raw validation: %s", "PASSED" if passed else "❌ FAILED")
+        log.info(
+            "%s Raw Validation: %s",
+            print_msg("✅", "❌"),
+            print_msg("PASSED", "FAILED"),
+        )
+        return passed
+
+    if config.validate_output == type:
+        log.info("── VALIDATING OUTPUTS ─────────────────────────────────────────")
+
+        is_passed = validate_output(config=config, report=report)
+        passed = is_passed
+
+        report.validation_passed = passed
+        log.info(
+            "%s Output Validation: %s",
+            print_msg("✅", "❌"),
+            print_msg("PASSED", "FAILED"),
+        )
         return passed
 
     return passed
