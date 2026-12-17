@@ -75,7 +75,9 @@ class RawSources:
 class TransformResult:
     """Output of transform(): everything the load stage needs"""
 
-    holding_df: pd.DataFrame
+    cleaned_df: pd.DataFrame
+    merged_df: pd.DataFrame
+    enriched_df: pd.DataFrame
     category_summary_df: pd.DataFrame
     data_issues_df: pd.DataFrame  # holding with no live price
     kpis: dict

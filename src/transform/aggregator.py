@@ -22,8 +22,7 @@ def summarize_by_category(df: pd.DataFrame, config: PipelineConfig) -> pd.DataFr
     """
 
     summary = (
-        df[config.columns.category]
-        .groupby("category", observed=True)
+        df.groupby(df[config.columns.category], observed=True)
         .agg(
             Total_Value=(config.columns.current_position_value_usd, "sum"),
             Total_PL=(config.columns.unrealized_pl_usd, "sum"),

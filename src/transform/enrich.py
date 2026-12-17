@@ -18,7 +18,7 @@ def flatten_market_data(markets_json: list[dict] | None) -> pd.DataFrame:
     """Flatten coingecko market data and covert it to Dataframe"""
     try:
         return load_flat_json(markets_json, name="markets_json")[
-            ["id", "symbol", "current_price", "last_updated"]
+            ["id", "current_price", "last_updated"]
         ]
     except TypeError as e:
         log.error({e})
@@ -31,11 +31,8 @@ def flatten_coin_details(details_by_id: dict[str, dict | None]) -> pd.DataFrame:
         return load_nested_json(details_by_id, name="coin_details")[
             [
                 "id",
-                "symbol",
-                "market_data.current_price.usd",
                 "links.homepage",
                 "links.twitter_screen_name",
-                "last_updated",
             ]
         ]
     except TypeError as e:
@@ -53,19 +50,16 @@ def merge_all_sources(
 
     # Rename and normalize column name accross coingecko data sources
     mapper = {
-        "symbol": "ticker",
+        "id": "coin_id",
         "current_price": "current_price_usd",
-        "market.data.current_price.usd": "current_price_usd",
         "links.homepage": "homepage_links",
         "links.twitter_screen_name": "twitter_followers_links",
     }
-    market_slim = market_df.rename(mapper)
-    details_slim = details_df.rename(mapper)
+    market_slim = market_df.rename(columns=mapper)
+    details_slim = details_df.rename(columns=mapper)
 
     # 1 merge watchlist_df and markets_df o
-    merged = watchlist_df.merge(
-        market_slim, how="left", left_on="coin_id", right_on="id"
-    )
+    merged = watchlist_df.merge(market_slim, how="left", on="coin_id")
 
     # check unmatch markets
     unmatch_markets = merged[config.columns.ticker].isnull().sum()
@@ -76,10 +70,15 @@ def merge_all_sources(
         )
 
     # 2 join merged with details_df
-    result = merged.merge(details_slim, how="left", left_on="coin_id", right_on="id")
+    result = merged.merge(details_slim, how="left", on="coin_id")
 
     log.info(
         "Holdings enriched successfully by merging related data from CoinGecko markets -> %d rows x %d cols",
         *result.shape,
     )
+
     return result
+
+
+def enrich_portfolio():
+    return

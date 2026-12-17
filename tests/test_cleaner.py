@@ -1,8 +1,8 @@
 import pandas as pd
 from pandas.testing import assert_frame_equal
 
-from src.transform.cleaner import clean_watchlist
 from src.core.config import PipelineConfig
+from src.transform.cleaner import clean_portfolio
 
 
 def _config(tmp_path):
@@ -16,7 +16,7 @@ def _config(tmp_path):
     )
 
 
-def test_clean_watchlist_applies_all_cleaning_steps_and_preserves_input(tmp_path):
+def test_clean_portfolio_applies_all_cleaning_steps_and_preserves_input(tmp_path):
     watchlist = pd.DataFrame(
         [
             {
@@ -44,7 +44,7 @@ def test_clean_watchlist_applies_all_cleaning_steps_and_preserves_input(tmp_path
     )
     original = watchlist.copy(deep=True)
 
-    cleaned = clean_watchlist(watchlist, _config(tmp_path))
+    cleaned = clean_portfolio(watchlist, _config(tmp_path))
 
     expected = pd.DataFrame(
         [

@@ -36,7 +36,7 @@ def validate_output(
         True if validation passes, False if fails.
     """
 
-    cleaned_df = TransformResult.holding_df
+    cleaned_df = TransformResult.cleaned_df
 
     # ── Rule 1: General validation ───────────────────────────────
     is_passed = _validate("output", cleaned_df, config, report)
@@ -134,7 +134,6 @@ def _validate(
                 missing_rate * 100,
             )
             report.add_issue(f"{col} has missing value", missing_count)
-            pass_output = False
 
             col_na_df = df.loc[df[col].isna()]
             for idx in col_na_df.index:

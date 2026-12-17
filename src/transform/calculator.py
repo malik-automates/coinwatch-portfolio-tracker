@@ -4,6 +4,8 @@ src/transform/calculator.py
 ...
 """
 
+from collections.abc import Hashable
+
 import numpy as np
 import pandas as pd
 
@@ -31,13 +33,13 @@ def compute_portfolio_kpis(df: pd.DataFrame, config: PipelineConfig) -> dict:
     total_pl_pct = round(total_pl / total_cost * 100, 2) if total_cost else 0.0
 
     best = worst = None
+
     if not pl_rows.empty:
-        best = pl_rows.loc[
-            [pl_rows[config.columns.unrealized_pl_usd].idxmax(), config.columns.ticker]
-        ]
-        worst = pl_rows.loc[
-            [pl_rows[config.columns.unrealized_pl_usd].idxmin(), config.columns.ticker]
-        ]
+        best_row = np.argmax(pl_rows[config.columns.unrealized_pl_usd])
+        worst_row = np.argmin(pl_rows[config.columns.unrealized_pl_usd])
+
+        best = pl_rows.loc[best_row, [config.columns.coin_id]]
+        worst = pl_rows.loc[worst_row, [config.columns.coin_id]]
 
     return {
         "total_value_usd": total_position_value,
@@ -51,6 +53,7 @@ def compute_portfolio_kpis(df: pd.DataFrame, config: PipelineConfig) -> dict:
 
 
 def compute_portfolio_metrics(df: pd.DataFrame, config: PipelineConfig):
+    df = df.copy()
     df = compute_position_metrics(df, config)
     df = compute_allocation(df, config)
     return df
@@ -65,6 +68,7 @@ def compute_position_metrics(df: pd.DataFrame, config: PipelineConfig) -> pd.Dat
 
 
 def compute_allocation(df: pd.DataFrame, config: PipelineConfig) -> pd.DataFrame:
+    df = df.copy()
     total_value = df[config.columns.current_position_value_usd].sum()
     df[config.columns.allocation_pct] = (
         df[config.columns.current_position_value_usd] / total_value * 100

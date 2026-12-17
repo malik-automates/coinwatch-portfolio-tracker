@@ -16,7 +16,7 @@ log = logging.getLogger(__name__)
 T = TypeVar("T")
 
 
-def _get(endpoint: str, params: dict | None, config: PipelineConfig) -> T | None: # type: ignore
+def _get(endpoint: str, params: dict | None, config: PipelineConfig) -> T | None:  # type: ignore
     """Returns the parsed JSON dict on success, or None
     if the endpoint failed after all retries.
     We deliberately should not raise here: one bad coin_id
@@ -38,7 +38,6 @@ def _get(endpoint: str, params: dict | None, config: PipelineConfig) -> T | None
             raise HTTPError(f"Rate Limited (429) on {endpoint}", response=response)
         elif response.status_code == 404:
             log.error("Not found (404): %s - check the coin_id is correct", endpoint)
-            return None
         elif response.status_code == 500:
             log.error("API Connection Error (500)!")
             return None

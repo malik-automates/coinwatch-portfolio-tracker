@@ -30,6 +30,8 @@ REPORT_DIR = BASE_DIR / "reports"
 # PRIORITY FILE PATH
 RAW_WATCHLIST_HOLDING_FILEPATH = RAW_DIR / "watchlist.csv"
 TRACKER_LOG_FILEPATH = LOG_DIR / "tracker.log"
+GOOGLE_CREDENTIAL_FILEPATH = DATA_DIR / "credential" / "google_service_account.json"
+GSHEET_ID = os.getenv("GSHEET_FILE_ID", "")
 
 
 # ====================================
@@ -51,6 +53,7 @@ class Columns:
     unrealized_pl_usd: str = "unrealized_pl_usd"
     unrealized_pl_pct: str = "unrealized_pl_pct"
     allocation_pct: str = "allocation_pct"
+    last_updated: str = "last_updated"
 
     valid_categories: list[str] = field(
         default_factory=lambda: ["Layer 1", "Meme", "Payments", "Oracle"]
@@ -83,6 +86,12 @@ class Coingecko:
     backoff_base_seconds: int = 2  # 2s, 4s, 8s on successive retries
 
 
+@dataclass
+class Gsheets:
+    sheet_id: str = GSHEET_ID
+    credential: Path = GOOGLE_CREDENTIAL_FILEPATH
+
+
 # ========================================
 #  PIPELINE CONFIG
 # ========================================
@@ -107,9 +116,12 @@ class PipelineConfig:
     columns: Columns = field(default_factory=Columns)
     coingecko: Coingecko = field(default_factory=Coingecko)
 
+    # ── Gsheets ───────────────────────────────────────────────
+    gsheets: Gsheets = field(default_factory=Gsheets)
+
     # ── behaviour ─────────────────────────────────────────────────────────
     vs_currency: str = "usd"
-    output_format: str = "csv"  # csv | json
+    output_format: str = "json"  # csv | json
     skip_validation: bool = False
     skip_excel: bool = False
     push_sheets: bool = False

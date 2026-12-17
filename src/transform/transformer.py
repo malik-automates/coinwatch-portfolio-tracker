@@ -23,17 +23,19 @@ log = logging.getLogger(__name__)
 def transform(
     raw: RawSources, report: QualityReport, config: PipelineConfig
 ) -> TransformResult:
-    # ── Normalize and flatten raw sources ──────────────────────────────────
-    watchlist_df = raw.watchlist_df
+    # ── normalize and flatten raw sources ──────────────────────────────────
+    raw_holdings = raw.watchlist_df
     market_df = flatten_market_data(raw.markets_json)
     detail_df = flatten_coin_details(raw.details_by_id)
 
-    # ── Merge all ──────────────────────────────────────────────────────────
-    merged_holding = merge_all_sources(watchlist_df, market_df, detail_df, config)
+    # ── clean raw holdings ──────────────────────────────────
+    cleaned_holdings = clean_portfolio(raw_holdings, config)
 
-    # ── Clean and Compute ──────────────────────────────────────────────────
-    cleaned_holdings = clean_portfolio(merged_holding, config)
-    enriched_holdings = compute_portfolio_metrics(cleaned_holdings, config)
+    # ── Merge all ──────────────────────────────────────────────────────────
+    merged_holdings = merge_all_sources(cleaned_holdings, market_df, detail_df, config)
+
+    # ── Compute ──────────────────────────────────────────────────
+    enriched_holdings = compute_portfolio_metrics(merged_holdings, config)
 
     # ── Summaries ──────────────────────────────────────────────────────────
     category_summary = summarize_by_category(enriched_holdings, config)
@@ -44,10 +46,17 @@ def transform(
         enriched_holdings[config.columns.current_price_usd].isna()
     ].copy()
     if not unpriced.empty:
+        df = cleaned_holdings
+        coin = [str(df.loc[idx, config.columns.coin_id]) for idx in unpriced.index]
         report.add_issue(
-            "Enriched holdings with no live price (excluded from totals)", len(unpriced)
+            f"Enriched holdings: {coin} with no live price (excluded from totals)",
+            len(unpriced),
         )
-        log.warning("%d enriched holdings have no live price", len(unpriced))
+        log.warning(
+            "⚠️ %d enriched holding(s): '%s' with no live price found",
+            len(unpriced),
+            coin,
+        )
 
     report.output_row_count = len(enriched_holdings)
     log.info(
@@ -57,7 +66,9 @@ def transform(
     )
 
     return TransformResult(
-        holding_df=enriched_holdings,
+        cleaned_df=cleaned_holdings,
+        merged_df=merged_holdings,
+        enriched_df=enriched_holdings,
         category_summary_df=category_summary,
         data_issues_df=unpriced,
         kpis=kpis,

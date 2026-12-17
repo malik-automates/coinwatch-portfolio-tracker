@@ -79,9 +79,12 @@ def extract(config: PipelineConfig, report: QualityReport) -> RawSources:
             f"{report.coin_requested} {'coin_ids' if len(coin_ids) > 0 else 'coin_id'} not found: {not_found}",
             len(coin_ids),
         )
-        log.warning("coin_ids not found: %s", not_found)
+        log.warning("⚠️ coin_ids not found: %s", not_found)
 
-    # ── Detail data: only for coins that exist (saves rate-limit budget) ───
+    # ── coin markets data: only for coins that exist (saves rate-limit budget) ───
+    coin_markets = get_markets(sorted(returned_ids), config=config)
+
+    # ── coin detail data: only for coins that exist (saves rate-limit budget) ───
     details_by_id = get_coin_details_batch(sorted(returned_ids), config)
 
     detail_failures = sorted(
@@ -96,6 +99,6 @@ def extract(config: PipelineConfig, report: QualityReport) -> RawSources:
 
     return RawSources(
         watchlist_df=watchlist_df,
-        markets_json=markets_json,
+        markets_json=coin_markets,
         details_by_id=details_by_id,
     )
