@@ -4,8 +4,6 @@ src/transform/calculator.py
 ...
 """
 
-from collections.abc import Hashable
-
 import numpy as np
 import pandas as pd
 
