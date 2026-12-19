@@ -1,3 +1,15 @@
+"""
+src/validation/quality_checks.py
+───────────────
+Two checkpoints:
+    validate_raw()     runs BEFORE transform (is the input trustworthy?)
+    validate_output()  runs AFTER transform  (is the output trustworthy?)
+
+Both return True/False. They do NOT raise and do NOT stop the pipeline.
+
+"""
+
+import json
 import logging
 
 import pandas as pd
@@ -9,6 +21,7 @@ log = logging.getLogger(__name__)
 
 
 def validate_raw(
+    raw: RawSources,
     config: PipelineConfig,
     report: QualityReport,
 ) -> bool:
@@ -18,14 +31,24 @@ def validate_raw(
     Returns:
         True if validation passes, False if fails.
     """
-    watchlist_df = RawSources.watchlist_df
+    log.info("── VALIDATING RAW HOLDINGS ─────────────────────────────────────────")
+    watchlist_df = raw.watchlist_df
     is_passed = _validate("raw", watchlist_df, config, report)
     passed = is_passed
+
+    report.validation_passed = passed
+
+    log.info(
+        "%s Raw Validation: %s",
+        _print_msg("✅", "❌", passed),
+        _print_msg("PASSED", "FAILED", passed),
+    )
 
     return passed
 
 
 def validate_output(
+    transform: TransformResult,
     config: PipelineConfig,
     report: QualityReport,
 ) -> bool:
@@ -35,39 +58,65 @@ def validate_output(
     Returns:
         True if validation passes, False if fails.
     """
-
-    cleaned_df = TransformResult.cleaned_df
+    log.info("── VALIDATING OUTPUTS ─────────────────────────────────────────")
+    enriched_df = transform.enriched_df
 
     # ── Rule 1: General validation ───────────────────────────────
-    is_passed = _validate("output", cleaned_df, config, report)
+    is_passed = _validate("output", enriched_df, config, report)
     passed = is_passed
 
+    #  ── Rule 2: Data freshness: warn only. Stale data is the client's call to make ──────────────
+    coin_market_path = config.cache_dir / "coin_markets_data.json"
+    if not coin_market_path.exists():
+        log.error("Coin markets data not found on cache storage!")
+        passed = False
+    markets_data: dict = json.loads(coin_market_path.read_text(encoding="utf-8"))
+    age = _oldest_update_age_hours(markets_data)
+    if age is not None and age > config.max_data_age_hours:
+        log.error(
+            "FAILED - Oldest price is %.1f hours old (limit %.1f)",
+            age,
+            config.max_data_age_hours,
+        )
+        report.add_issue(f"Stale prices: oldest is {age:.1f}h old", 1)
+        passed = False
+
     # ── Rule 2: No negative position ───────────────────────────────
-    if (cleaned_df[config.columns.current_position_value_usd].dropna() < 0).any():
+    if (enriched_df[config.columns.current_position_value_usd].dropna() < 0).any():
         log.error("Negative position value found")
         report.add_issue("Negative position value in output", 1)
         passed = False
 
     # ── Rule 3: Allocation of priced holdings must sum to  ~100 ─────
-    alloc = cleaned_df[config.columns.allocation_pct].dropna()
+    alloc = enriched_df[config.columns.allocation_pct].dropna()
     if not alloc.empty and abs(alloc.sum() - 100) > 0.5:
         log.error("Allocation sums to  %.2f%%, expected 100%%", alloc.sum())
         report.add_issue(f"Allocation sum to {alloc.sum():.2f}%", 1)
         passed = False
 
     # ── Rule 4: Cleaning should never Add rows ─────
-    if len(cleaned_df) > report.source_row_count:
+    if len(enriched_df) > report.source_row_count:
         log.error(
             "Output has more rows (%d) than source (%d)",
-            len(cleaned_df),
+            len(enriched_df),
             report.source_row_count,
         )
         passed = False
 
+    report.validation_passed = passed
+    log.info(
+        "%s Output Validation: %s",
+        _print_msg("✅", "❌", passed),
+        _print_msg("PASSED", "FAILED", passed),
+    )
     return passed
 
 
-# ======= HELPER FUNCTION =======
+# ======================= HELPER FUNCTION ============================
+
+
+def _print_msg(tmsg, fmsg, passed: bool = True):
+    return tmsg if passed else fmsg
 
 
 def _oldest_update_age_hours(markets_json: dict | list[dict] | None) -> float | None:
@@ -87,7 +136,10 @@ def _oldest_update_age_hours(markets_json: dict | list[dict] | None) -> float | 
 
 
 def _validate(
-    type: str, df: pd.DataFrame, config: PipelineConfig, report: QualityReport
+    type: str,
+    df: pd.DataFrame,
+    config: PipelineConfig,
+    report: QualityReport,
 ) -> bool:
     passed = True
     pass_output = True
@@ -100,7 +152,7 @@ def _validate(
         report.add_issue(f"Missing Columns: {missing_cols}", len(missing_cols))
         passed = pass_output = False
     else:
-        log.info("✅ PASSED - All required columns present.")
+        log.info("PASSED - All required columns present.")
 
     # ── Rule 2: Missing values in critical columns ───────────────────────────────
     critical_cols = config.columns.required_columns
@@ -110,7 +162,7 @@ def _validate(
         if col == config.columns.coin_id:
             null_count = df[col].isnull().sum()
             if null_count > 0:
-                log.error("❌ FAILED - '%s' must not have missing values!")
+                log.error("❌ FAILED - '%s' must not have missing values!", col)
                 passed = pass_output = False
         missing_count = df[col].isna().sum()
         missing_rate = missing_count / len(df)
@@ -128,7 +180,7 @@ def _validate(
             passed = pass_output = False
         elif missing_count > 0:
             log.warning(
-                "⚠️ '%s' has %d missing values (%.1f%%)",
+                "⚠️  '%s' has %d missing values (%.1f%%)",
                 col,
                 missing_count,
                 missing_rate * 100,
@@ -145,7 +197,7 @@ def _validate(
                     f"{col} has missing value",
                 )
         else:
-            log.info("'%s' has 'No Missing Values'", col)
+            log.info("PASSED - '%s' has 'No Missing Values'", col)
 
     # ── Rule 3: Too many coins not found means the watchlist itself is suspect ─────────────────
     if report.coin_requested:
@@ -165,22 +217,11 @@ def _validate(
         for coin in report.coins_failed:
             report.add_flag(coin, "API_ERROR_404", "HIGH", "Coin ID not found")
 
-    #  ── Rule 4: Data freshness: warn only. Stale data is the client's call to make ──────────────
-    age = _oldest_update_age_hours(RawSources.markets_json)
-    if age is not None and age > config.max_data_age_hours:
-        log.warning(
-            "Oldest price is %.1f hours old (limit %.1f)",
-            age,
-            config.max_data_age_hours,
-        )
-        report.add_issue(f"Stale prices: oldest is {age:.1f}h old", 1)
-        pass_output = False
-
     # ── Rule 5: Duplicate coin IDs ───────────────────────────────────────
     dup_coin_df = df.loc[df[config.columns.coin_id].duplicated()]
     dup_count = len(dup_coin_df)
     if dup_count > 0:
-        log.warning("⚠️ Found %d duplicate entry", dup_count)
+        log.warning("⚠️  Found %d duplicate entry", dup_count)
         report.add_issue(
             f"{coin_id} has Duplicate Entry",
             dup_count,
@@ -196,7 +237,7 @@ def _validate(
                 f"{coin_id} has Duplicate Entry",
             )
     else:
-        log.info("No duplicate found in coin_ids")
+        log.info("PASSED - No duplicate found in coin_ids")
 
     # ── Rule 6: Valid category values ───────────────────────────────────────
     valid_categories = set(config.columns.valid_categories)
@@ -218,13 +259,13 @@ def _validate(
         report.add_issue(f"Unrecognised category values: {invalid_categories}", count)
         pass_output = False
     else:
-        log.info("All Categories are VALID!")
+        log.info("PASSED - All Categories are VALID!")
 
     # ── Rule 7: Negative quantity ───────────────────────────────────────
     negative_qty = df.loc[df[config.columns.quantity] < 0, config.columns.quantity]
     negative_qty_count = len(negative_qty)
     if negative_qty_count > 0:
-        log.warning("⚠️ '%d' Negative quantity values found", negative_qty_count)
+        log.warning("⚠️  '%d' Negative quantity values found", negative_qty_count)
         report.add_issue(
             f"Negative quantity: '{negative_qty_count}' found", negative_qty_count
         )
@@ -238,14 +279,14 @@ def _validate(
                 f"{config.columns.quantity} has Negative value",
             )
     else:
-        log.info("No Negative quantity found")
+        log.info("PASSED - No Negative quantity found")
 
     # ── Rule 8: Inconsistent ticker casing ───────────────────────────────────────
     ticker_df = df[config.columns.ticker]
     not_uppercases = [v for v in ticker_df.values if v.strip() != v.strip().upper()]
     if len(not_uppercases) > 0:
         log.warning(
-            "⚠️ Found %d inconsistent ticker casing: %s",
+            "⚠️  Found %d inconsistent ticker casing, expecting lowercase: %s",
             len(not_uppercases),
             not_uppercases,
         )
@@ -255,7 +296,7 @@ def _validate(
         )
         pass_output = False
     else:
-        log.info("No inconsistent ticker casing found")
+        log.info("PASSED - No inconsistent ticker casing found")
 
     all_passed = pass_output if type == "output" else passed
 

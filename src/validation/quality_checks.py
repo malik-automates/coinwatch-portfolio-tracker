@@ -12,7 +12,7 @@ Both return True/False. They do NOT raise and do NOT stop the pipeline.
 import logging
 
 from src.core.config import PipelineConfig
-from src.core.models import QualityReport
+from src.core.models import QualityReport, RawSources, TransformResult
 from src.validation.validator import validate_output, validate_raw
 
 log = logging.getLogger(__name__)
@@ -21,6 +21,8 @@ log = logging.getLogger(__name__)
 def validate_holding(
     type: str = "",
     *,
+    sources: RawSources,
+    transform: TransformResult | None = None,
     config: PipelineConfig,
     report: QualityReport,
 ) -> bool:
@@ -38,7 +40,7 @@ def validate_holding(
     if config.validate_raw == type:
         log.info("── VALIDATING RAW HOLDINGS ─────────────────────────────────────────")
 
-        is_passed = validate_raw(config=config, report=report)
+        is_passed = validate_raw(sources, config=config, report=report)
         passed = is_passed
 
         report.validation_passed = passed
@@ -52,7 +54,10 @@ def validate_holding(
     if config.validate_output == type:
         log.info("── VALIDATING OUTPUTS ─────────────────────────────────────────")
 
-        is_passed = validate_output(config=config, report=report)
+        if transform is None:
+            log.error("Output validation requires transformed sources")
+            return False
+        is_passed = validate_output(transform, config=config, report=report)
         passed = is_passed
 
         report.validation_passed = passed

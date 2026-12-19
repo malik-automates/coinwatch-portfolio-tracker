@@ -1,4 +1,3 @@
-import numpy as np
 import pandas as pd
 
 from src.core.config import PipelineConfig
@@ -17,7 +16,7 @@ def clean_portfolio(watchlist_df: pd.DataFrame, config: PipelineConfig) -> pd.Da
 # set it to None
 def handle_missing_value(df: pd.DataFrame, config: PipelineConfig) -> pd.DataFrame:
     df = df.copy()
-    df[config.columns.avg_purchase] = df[config.columns.avg_purchase].fillna(np.nan)
+    df[config.columns.avg_purchase] = df[config.columns.avg_purchase].fillna("None")
     return df
 
 
@@ -25,7 +24,7 @@ def handle_missing_value(df: pd.DataFrame, config: PipelineConfig) -> pd.DataFra
 # set all categories to uppercase
 def normalize_ticker(df: pd.DataFrame, config: PipelineConfig) -> pd.DataFrame:
     df = df.copy()
-    df[config.columns.ticker] = df[config.columns.ticker].str.lower()
+    df[config.columns.ticker] = df[config.columns.ticker].str.strip().str.upper()
     return df
 
 
