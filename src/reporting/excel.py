@@ -14,6 +14,7 @@ Rules this workbook follows
 import json
 import logging
 from copy import copy
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -150,7 +151,9 @@ def build_portfolio_excel(df, out_path) -> Path:
     )  # order of first appearance
     nc = len(cats)
     as_of = df["last_updated"].max()
-    as_of_txt = as_of.strftime("%d %b %Y %H:%M UTC") if pd.notna(as_of) else "n/a"
+    nigeria_tz = timezone(timedelta(hours=1))
+    nigeria_time = as_of.astimezone(nigeria_tz)
+    as_of_txt = nigeria_time.strftime("%d %b %Y %H:%M") if pd.notna(as_of) else "n/a"
 
     def H(c_):
         return f"Holdings!${c_}${F1}:${c_}${L1}"
@@ -175,7 +178,7 @@ def build_portfolio_excel(df, out_path) -> Path:
     put(
         ws,
         "A3",
-        f"Market snapshot {as_of_txt}. Blue = raw input from the holdings file; black = formula. "
+        f"Market snapshot {as_of_txt} UTC+1 (WAT) . Blue = raw input from the holdings file; black = formula. "
         "Everything else in the workbook is calculated from this sheet.",
         f(9, False, C["grey"], italic=True),
     )
@@ -1161,7 +1164,7 @@ def build_portfolio_excel(df, out_path) -> Path:
     put(
         ws,
         "B3",
-        f'="Market snapshot: {as_of_txt}  |  View: "&Sel_Category&" / "&Sel_Perf&"  |  Price shock: "&TEXT(Sel_Shock,"+0%;-0%;0%")',
+        f'="Market snapshot: {as_of_txt} UTC+1 (WAT)  |  View: "&Sel_Category&" / "&Sel_Perf&"  |  Price shock: "&TEXT(Sel_Shock,"+0%;-0%;0%")',
         f(9, False, C["grey"], italic=True),
     )
     paint(ws, "B4:M8", bg=C["light"])
@@ -1580,7 +1583,7 @@ def build_portfolio_excel(df, out_path) -> Path:
     put(
         ws,
         "B3",
-        f"Market snapshot: {as_of_txt}   |   All figures are live formulas from the Holdings sheet",
+        f"Market snapshot: {as_of_txt} UTC+1 (WAT)   |   All figures are live formulas from the Holdings sheet",
         f(9, False, C["grey"], italic=True),
     )
     section(ws, "B5:H5", "Headline KPIs")
