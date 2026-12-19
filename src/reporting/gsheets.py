@@ -40,10 +40,8 @@ def publish(
     drive = build("drive", "v3", credentials=creds, cache_discovery=False)
     media = MediaFileUpload(xlsx, mimetype=XLSX, resumable=True)
 
-    STATE = config.gsheets.sheet_id
-    file_id = (
-        file_id or STATE if STATE != "" else None
-    )  # STATE.read_text().strip() if STATE.exists() else None)
+    STATE = config.gsheets.sheet_id or None
+    file_id = file_id or STATE
     if file_id:  # overwrite existing Sheet in place
         drive.files().update(
             fileId=file_id, media_body=media, supportsAllDrives=True
