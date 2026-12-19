@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 
 from src.core.config import PipelineConfig
@@ -16,7 +17,7 @@ def clean_portfolio(watchlist_df: pd.DataFrame, config: PipelineConfig) -> pd.Da
 # set it to None
 def handle_missing_value(df: pd.DataFrame, config: PipelineConfig) -> pd.DataFrame:
     df = df.copy()
-    df[config.columns.avg_purchase] = df[config.columns.avg_purchase].fillna("None")
+    df[config.columns.avg_purchase] = df[config.columns.avg_purchase].fillna(np.nan)
     return df
 
 
