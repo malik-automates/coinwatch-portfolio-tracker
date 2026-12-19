@@ -13,7 +13,7 @@ from src.extract import load_watchlist
 log = logging.getLogger(__name__)
 
 
-def load_watchlist_holding(filepath: Path, log: logging.Logger | None = None):
+def load_watchlist_holding(filepath: Path):
     return load_watchlist(filepath)
 
 
@@ -21,7 +21,6 @@ def get_coingecko_markets(
     type: str = "default",
     *,
     config: PipelineConfig,
-    log: logging.Logger | None = None,
 ) -> list[dict[str, Any]] | None:
     """Return CoinGecko market data from cache or fetch it when the cache is absent.
 
@@ -67,9 +66,8 @@ def get_coingecko_markets(
     if filepath is not None and filepath.exists():
         return read_json(filepath)
 
-    log = log or globals().get("log") or logging.getLogger(__name__)
     log.info("No cache found for market type '%s' - fetching markets externally", type)
-    holdings = load_watchlist_holding(config.watchlist_file, log)
+    holdings = load_watchlist_holding(config.watchlist_file)
     coin_ids = sorted(set(holdings[config.columns.coin_id]))
     results = get_markets(coin_ids, config=config, log=log)
     if results is None:
