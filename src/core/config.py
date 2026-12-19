@@ -13,7 +13,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(override=True)
 
 # =====================================
 # DIRECTORIES AND FILE PATH
@@ -111,6 +111,7 @@ class PipelineConfig:
     log_dir: Path = LOG_DIR
     report_dir: Path = REPORT_DIR
     watchlist_file: Path = RAW_WATCHLIST_HOLDING_FILEPATH
+    watchlist_filename: Path | None = None
 
     # ── portfolio ───────────────────────────────────────────────
     columns: Columns = field(default_factory=Columns)
@@ -135,10 +136,14 @@ class PipelineConfig:
     max_missing_rate: float = 0.10  # Fail if >10% for critical column missing
     min_rows_expected: int = 12  # Fail if if the output is lesser than this
     max_failed_coin_pct: float = 0.30  # fatal if more than 30% of coins not found
-    max_data_age_hours: float = 6.0  # warn if API data is older than this
+    max_data_age_hours: float = 1.0  # warn if API data is older than this
 
     def __post_init__(self):
-        """Create output directories on init."""
+        if self.watchlist_filename is not None:
+            object.__setattr__(self, "watchlist_file", self.watchlist_filename)
+
+    def ensure_dirs(self):
+        """Create output directories on init. Called by the orchestrator, never at import time."""
         for d in [
             self.processed_dir,
             self.final_dir,
