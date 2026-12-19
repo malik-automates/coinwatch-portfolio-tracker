@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 from pandas.testing import assert_frame_equal
 
@@ -53,7 +54,7 @@ def test_clean_portfolio_applies_all_cleaning_steps_and_preserves_input(tmp_path
                 "ticker": "BTC",
                 "category": "Layer 1",
                 "quantity_held": 0.45,
-                "avg_purchase_price_usd": "None",
+                "avg_purchase_price_usd": np.nan,
             },
             {
                 "coin_id": "ethereum",
