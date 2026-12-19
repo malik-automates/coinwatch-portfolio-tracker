@@ -41,17 +41,17 @@ def save_dataset(
 
 
 def build_excel(enriched_holdings: str, config: PipelineConfig, run_id: str) -> Path:
-    holding_dir = config.final_dir
-    holdings_path = max(
-        holding_dir.glob("Coinwatch_*.xlsx"),
-        key=lambda file: file.stat().st_mtime,
-        default=None,
-    )
-    if holdings_path is not None:
-        print("found: ", holdings_path)
-        updated_xlsx = update_portfolio(holdings_path, enriched_holdings, config)
-        log.info("%s updated successfully -> %s", updated_xlsx.name, updated_xlsx)
-        return updated_xlsx
+    # holding_dir = config.final_dir
+    # holdings_path = max(
+    #     holding_dir.glob("Coinwatch_*.xlsx"),
+    #     key=lambda file: file.stat().st_mtime,
+    #     default=None,
+    # )
+    # if holdings_path is not None:
+    #     print("found: ", holdings_path)
+    #     updated_xlsx = update_portfolio(holdings_path, enriched_holdings, config)
+    #     log.info("%s updated successfully -> %s", updated_xlsx.name, updated_xlsx)
+    #     return updated_xlsx
 
     path = config.final_dir / f"Coinwatch_Portfolio_Tracker_{run_id}.xlsx"
     holding_report_xlsx = build_portfolio_excel(enriched_holdings, path)
