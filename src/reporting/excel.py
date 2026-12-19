@@ -114,7 +114,9 @@ def update_portfolio(excel_path: Path, holding_json: str, config: PipelineConfig
         # pair each Excel cell with the corresponding
         for cell, new_value in zip(col_cells, df[col_name]):
             cell.value = new_value
-    out_path = config.final_dir / f"{excel_path.stem}_updated.xlsx"
+    count = 0
+    count += 1
+    out_path = config.final_dir / f"{excel_path.stem}_0{count}.xlsx"
     wb.save(out_path)
     return out_path
 
