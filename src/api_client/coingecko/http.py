@@ -11,7 +11,8 @@ from src.core.config import Coingecko as cg_api
 log = logging.getLogger(__name__)
 
 
-def get_api_key() -> str | None:
+def get_api_key(log: logging.Logger | None = None) -> str | None:
+    log = log or globals().get("log") or logging.getLogger(__name__)
     if not cg_api.api_key:
         log.warning(
             "No COINGECKO_API_KEY found in .env - falling back to the public"
@@ -50,9 +51,11 @@ def retry_action(
     action: Callable[[], T],
     *,
     description: str = "",
+    log: logging.Logger | None = None,
     retries: int = 3,
     backoff_base: float = 2,
 ) -> T:
+    log = log or globals().get("log") or logging.getLogger(__name__)
     last_exception: Exception | None = None
     for attempt in range(1, retries + 1):
         _throttle()

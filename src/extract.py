@@ -8,6 +8,7 @@ Failure policy implemented here:
     • some detail calls fail         → recorded in report (soft)
 """
 
+import json
 import logging
 from pathlib import Path
 
@@ -82,7 +83,8 @@ def extract(config: PipelineConfig, report: QualityReport) -> RawSources:
         log.warning("⚠️ coin_ids not found: %s", not_found)
 
     # ── coin markets data: only for coins that exist (saves rate-limit budget) ───
-    coin_markets = get_markets(sorted(returned_ids), config=config)
+    # coin_markets = get_markets(sorted(returned_ids), config=config)
+    coin_markets_found = [coin for coin in markets_json if coin["id"] in returned_ids]
 
     # ── coin detail data: only for coins that exist (saves rate-limit budget) ───
     details_by_id = get_coin_details_batch(sorted(returned_ids), config)
@@ -97,8 +99,15 @@ def extract(config: PipelineConfig, report: QualityReport) -> RawSources:
         )
         log.warning("Detail fetch failed for: %s", detail_failures)
 
+    # store the coin_markets data to cache
+    coin_markets_path = config.cache_dir / "coin_markets_data.json"
+
+    coin_markets_path.write_text(
+        json.dumps(coin_markets_found, indent=2, default=str), encoding="utf-8"
+    )
+
     return RawSources(
         watchlist_df=watchlist_df,
-        markets_json=coin_markets,
+        markets_json=coin_markets_found,
         details_by_id=details_by_id,
     )

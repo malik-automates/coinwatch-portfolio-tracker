@@ -13,8 +13,15 @@ from src.extract import load_watchlist
 log = logging.getLogger(__name__)
 
 
+def load_watchlist_holding(filepath: Path, log: logging.Logger | None = None):
+    return load_watchlist(filepath)
+
+
 def get_coingecko_markets(
-    type: str = "default", *, config: PipelineConfig
+    type: str = "default",
+    *,
+    config: PipelineConfig,
+    log: logging.Logger | None = None,
 ) -> list[dict[str, Any]] | None:
     """Return CoinGecko market data from cache or fetch it when the cache is absent.
 
@@ -60,10 +67,11 @@ def get_coingecko_markets(
     if filepath is not None and filepath.exists():
         return read_json(filepath)
 
+    log = log or globals().get("log") or logging.getLogger(__name__)
     log.info("No cache found for market type '%s' - fetching markets externally", type)
-    holdings = load_watchlist(config.watchlist_file)
+    holdings = load_watchlist_holding(config.watchlist_file, log)
     coin_ids = sorted(set(holdings[config.columns.coin_id]))
-    results = get_markets(coin_ids, config=config)
+    results = get_markets(coin_ids, config=config, log=log)
     if results is None:
         log.info("Error failed to fetch markets from CoinGecko")
         return None
@@ -144,7 +152,7 @@ def load_nested_json(raw: dict[str, Any], *, name: str) -> pd.DataFrame:
         )
     df = pd.json_normalize([{"coin": key, **value} for key, value in raw.items()])
     log.info(
-        "Nested JSON '%s' [key='%s'] noramlized -> %d rows x %d cols",
+        "Nested JSON '%s' | noramlized -> %d rows x %d cols",
         name,
         *df.shape,
     )

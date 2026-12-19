@@ -53,7 +53,11 @@ def _get(endpoint: str, params: dict | None, config: PipelineConfig) -> T | None
 
 
 def get_markets(
-    coin_ids: list[str], vs_currency: str = "usd", *, config: PipelineConfig
+    coin_ids: list[str],
+    vs_currency: str = "usd",
+    *,
+    config: PipelineConfig,
+    log: logging.Logger | None = None,
 ) -> list[dict] | None:
     """
     Fetch flat markets data (price, market cap, 24h/7d change) for multiple coins in one call
@@ -65,7 +69,9 @@ def get_markets(
         "price_change_percentage": "24h, 7d",
         "sparkline": "false",
     }
-    log.info("Fetching market data for %d coins", len(coin_ids))
+    (log or globals().get("log") or logging.getLogger(__name__)).info(
+        "Fetching market data for %d coins", len(coin_ids)
+    )
     return _get("/coins/markets", params, config)
 
 

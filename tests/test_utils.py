@@ -11,7 +11,7 @@ from src.core.config import PipelineConfig
 
 @pytest.fixture
 def config(tmp_path):
-    return PipelineConfig(
+    config = PipelineConfig(
         data_dir=tmp_path / "data",
         final_dir=tmp_path / "final",
         processed_dir=tmp_path / "processed",
@@ -21,6 +21,8 @@ def config(tmp_path):
         report_dir=tmp_path / "reports",
         watchlist_filename=tmp_path / "watchlist.csv",
     )
+    config.cache_dir.mkdir(parents=True, exist_ok=True)
+    return config
 
 
 @pytest.fixture
