@@ -5,8 +5,8 @@ import os
 import pandas as pd
 import pytest
 
-from src.utils import coingecko_utils
 from src.core.config import PipelineConfig
+from src.utils import coingecko_utils
 
 
 @pytest.fixture
