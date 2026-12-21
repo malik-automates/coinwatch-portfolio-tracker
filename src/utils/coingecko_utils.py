@@ -69,7 +69,7 @@ def get_coingecko_markets(
     log.info("No cache found for market type '%s' - fetching markets externally", type)
     holdings = load_watchlist_holding(config.watchlist_file)
     coin_ids = sorted(set(holdings[config.columns.coin_id]))
-    results = get_markets(coin_ids, config=config, log=log)
+    results = get_markets(coin_ids, config=config)
     if results is None:
         log.info("Error failed to fetch markets from CoinGecko")
         return None
@@ -144,6 +144,9 @@ def load_nested_json(raw: dict[str, Any], *, name: str) -> pd.DataFrame:
                         e.g. "customers" in {"meta": {...}, "customers": [...]}
         name:   the name of the data or file to be loaded
     """
+    if not raw:
+        return pd.DataFrame({})
+
     if not isinstance(raw, dict):
         raise TypeError(
             f"Expected a dict list, got {type(raw).__name__}.Try loading_nested_json"

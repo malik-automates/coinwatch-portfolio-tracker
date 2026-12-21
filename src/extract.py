@@ -82,12 +82,27 @@ def extract(config: PipelineConfig, report: QualityReport) -> RawSources:
         )
         log.warning("⚠️ coin_ids not found: %s", not_found)
 
-    # ── coin markets data: only for coins that exist (saves rate-limit budget) ───
-    # coin_markets = get_markets(sorted(returned_ids), config=config)
+    # ── get the required coins that exist on markets data and then cache (saves rate-limit budget) ───
     coin_markets_found = [coin for coin in markets_json if coin["id"] in returned_ids]
+    coin_markets_path = config.cache_dir / "coin_markets_data.json"
+    coin_markets_path.write_text(
+        json.dumps(coin_markets_found, indent=2, default=str), encoding="utf-8"
+    )
 
-    # ── coin detail data: only for coins that exist (saves rate-limit budget) ───
-    details_by_id = get_coin_details_batch(sorted(returned_ids), config)
+    # ── fetch coin details once: only for coins that exist (saves rate-limit budget) ───
+    details_coin_path = config.cache_dir / "details_coin_id.json"
+    if details_coin_path.exists():
+        log.info(
+            " 💾 Coin details by Id already cached - skipping fetching from Coingecko"
+        )
+        details_by_id: dict[str, dict | None] = json.loads(
+            details_coin_path.read_text(encoding="utf-8")
+        )
+    else:
+        details_by_id = get_coin_details_batch(sorted(returned_ids), config)
+        details_coin_path.write_text(
+            json.dumps(details_by_id, indent=2, default=str), encoding="utf-8"
+        )
 
     detail_failures = sorted(
         cid for cid, payloads in details_by_id.items() if payloads is None
@@ -98,13 +113,6 @@ def extract(config: PipelineConfig, report: QualityReport) -> RawSources:
             f"Detail fetch failed for: {detail_failures}", len(detail_failures)
         )
         log.warning("Detail fetch failed for: %s", detail_failures)
-
-    # store the coin_markets data to cache
-    coin_markets_path = config.cache_dir / "coin_markets_data.json"
-
-    coin_markets_path.write_text(
-        json.dumps(coin_markets_found, indent=2, default=str), encoding="utf-8"
-    )
 
     return RawSources(
         watchlist_df=watchlist_df,

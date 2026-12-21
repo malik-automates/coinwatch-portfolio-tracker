@@ -137,8 +137,8 @@ def run_pipeline(config: PipelineConfig) -> PipelineResult:
     to do with that (exit code, alert, retry).
     """
     run_id = datetime.now().strftime("%Y%m%d_%H%M%S")
-    result = PipelineResult(run_id=run_id)
-    report = QualityReport(run_id=run_id)
+    result = PipelineResult(run_id)
+    report = QualityReport(run_id)
     started = time.perf_counter()
     filename = "coinwatch_portfolio_tracker"
 
