@@ -30,4 +30,4 @@ jobs:
         run: pytest tests/ -v
 
       - name: Smoke-test the CLI
-        run: python tracker --help
+        run: python tracker.py --help
