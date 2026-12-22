@@ -50,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     """Returns an exit code instead of calling sys.exit(), so it stays testable."""
     args = build_arg_parser().parse_args(argv)
     config = PipelineConfig.from_args(args)
+    config.ensure_dirs()
     setup_logging(config.log_dir, config.log_level)
 
     result = run_pipeline(config)
