@@ -30,6 +30,7 @@ on:
 # Least privilege: this workflow only needs to read the repo.
 permissions:
   contents: read
+  issues: write
 
 # Never run two pipelines at once (they would write the same Google Sheet).
 # New runs wait for the current one instead of cancelling it.
@@ -52,10 +53,10 @@ jobs:
     steps:
       # ── 1. Code and environment ─────────────────────────────────────────
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -213,6 +214,78 @@ jobs:
             2) echo "::warning title=CoinWatch partial run::Delivered with warnings (a coin not found, or Excel/Sheets failed). See the job summary." ;;
             *) echo "::error title=CoinWatch pipeline failed::Exit code ${CODE:-unknown}. See the job summary, logs, and artifacts."; exit 1 ;;
           esac
+      
+      # ── 6.1. Open github issues on failure ─────────────────────────────── 
+      - name: Open GitHub issue on failure (No duplicate)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MODE: ${{ steps.run.outputs.mode }}
+          CODE: ${{ steps.run.outputs.exit_code }}
+          LABEL: coinwatch-failure
+        run: |
+          set -euo pipefail
+
+          # 1. What failed? Read the manifest if the pipeline got far enough to write one.
+          MANIFEST=$(ls -t data/final/run_manifest_*.json 2>/dev/null | head -n1 || true)
+          STAGE="unknown"
+          ERROR="No run manifest was produced. The job failed outside the pipeline (setup, install or credentials). Open the run log."
+          if [ -n "$MANIFEST" ]; then
+            STAGE=$(jq -r '.failed_stage // "unknown"' "$MANIFEST")
+            ERROR=$(jq -r '.error // "No error message recorded"' "$MANIFEST")
+          fi
+
+          # Constant title per stage. No run number, no timestamp.
+          TITLE="CoinWatch pipeline failed at stage: ${STAGE}"
+
+          # 2. Make sure the label exists (safe to run every time).
+          gh label create "$LABEL" --color D73A4A \
+            --description "Auto-created when the CoinWatch pipeline fails" --force
+
+          # 3. Is there already an OPEN issue with this exact title?
+          EXISTING=$(gh issue list --state open --label "$LABEL" --limit 100 \
+            --json number,title \
+            | jq -r --arg t "$TITLE" '[.[] | select(.title == $t)][0].number // empty')
+
+          if [ -n "$EXISTING" ]; then
+            echo "Open issue #$EXISTING already covers this failure. Not creating a duplicate."
+            exit 0
+          fi
+
+          # 4. Build the issue body.
+          {
+            echo "The scheduled CoinWatch pipeline failed."
+            echo ""
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| Failed stage | ${STAGE} |"
+            echo "| Mode | ${MODE:-n/a} |"
+            echo "| Exit code | ${CODE:-n/a} |"
+            echo "| Run | ${RUN_URL} |"
+            echo ""
+            echo "**Error:** ${ERROR}"
+            echo ""
+            echo "_Opened automatically. While this issue stays open, repeat failures at the same stage will not create duplicates. Close it once fixed._"
+          } > issue_body.md
+
+          # 5. Create it.
+          gh issue create --title "$TITLE" --body-file issue_body.md --label "$LABEL"
+      
+      # ── 8. close failure issues after recovery ────────
+      - name: Close failure issues after recovery
+        if: success() && steps.run.outputs.exit_code == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          LABEL: coinwatch-failure
+        run: |
+          set -euo pipefail
+          for N in $(gh issue list --state open --label "$LABEL" --json number --jq '.[].number'); do
+            gh issue close "$N" --comment "Pipeline recovered in run ${RUN_URL}. Closing automatically."
+          done
 
       # ── 8. Optional: dead-man's switch (success or partial only) ────────
       - name: Ping healthcheck
