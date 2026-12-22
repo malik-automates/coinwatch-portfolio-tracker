@@ -1,0 +1,234 @@
+name: CoinWatch Pipeline (Hourly)
+
+on:
+  schedule:
+    # Hourly light run. Minute :07 avoids the busy top of the hour. UTC.
+    - cron: "7 * * * *"
+    # Daily full run (details + Excel). Must match the string checked in the "Run pipeline" step.
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Run mode (auto = light when started manually)"
+        type: choice
+        options: [auto, light, full]
+        default: auto
+      dry_run:
+        description: "Dry run: run all stages, write and push nothing"
+        type: boolean
+        default: false
+      push_sheets:
+        description: "Push results to Google Sheets"
+        type: boolean
+        default: true
+      log_level:
+        description: "Log verbosity"
+        type: choice
+        options: [INFO, DEBUG, WARNING]
+        default: INFO
+
+# Least privilege: this workflow only needs to read the repo.
+permissions:
+  contents: read
+
+# Never run two pipelines at once (they would write the same Google Sheet).
+# New runs wait for the current one instead of cancelling it.
+concurrency:
+  group: coinwatch-pipeline
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: "3.11"
+  SHEET_NAME: "CoinWatch Portfolio"
+  # Set to "true" ONLY in a private repo. Uploads the dataset + Excel as artifacts.
+  UPLOAD_DELIVERABLES: "false"
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  run-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      # ── 1. Code and environment ─────────────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # ── 2. Restore the files that are (correctly) not in git ────────────
+      - name: Restore watchlist and Google credentials
+        env:
+          WATCHLIST_B64: ${{ secrets.WATCHLIST_CSV_B64 }}
+          GCP_SA_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          mkdir -p data/raw credentials
+
+          if [ -n "${WATCHLIST_B64:-}" ]; then
+            echo "Watchlist: restoring from secret WATCHLIST_CSV_B64"
+            echo "$WATCHLIST_B64" | base64 --decode > data/raw/watchlist.csv
+          elif [ -f config/watchlist.csv ]; then
+            echo "Watchlist: using config/watchlist.csv from the repo"
+            cp config/watchlist.csv data/raw/watchlist.csv
+          else
+            echo "::error title=Watchlist missing::Add secret WATCHLIST_CSV_B64 or commit config/watchlist.csv (private repos only)."
+            exit 1
+          fi
+
+          if [ -n "${GCP_SA_JSON:-}" ]; then
+            printf '%s' "$GCP_SA_JSON" > credentials/google_service_account.json
+            chmod 600 credentials/google_service_account.json
+          else
+            echo "::warning title=No Google credentials::GOOGLE_SERVICE_ACCOUNT_JSON is not set. --push-sheets will fail softly."
+          fi
+
+      # ── 3. Run the pipeline. This step never fails the job itself. ──────
+      # We capture the exit code so we can still summarise and upload logs,
+      # then apply our own pass/warn/fail rule in the final gate step.
+      - name: Run pipeline
+        id: run
+        env:
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_PUSH: ${{ inputs.push_sheets }}
+          INPUT_LOG_LEVEL: ${{ inputs.log_level }}
+        run: |
+          set -uo pipefail
+
+          # Inputs are empty on scheduled runs, so default them.
+          MODE="${INPUT_MODE:-auto}"
+          PUSH="${INPUT_PUSH:-true}"
+          DRY="${INPUT_DRY_RUN:-false}"
+          LOG_LEVEL="${INPUT_LOG_LEVEL:-INFO}"
+
+          # auto: the daily cron means FULL, anything else means LIGHT.
+          # The string below must match the daily cron expression above.
+          if [ "$MODE" = "auto" ]; then
+            if [ "$SCHEDULE" = "17 7 * * *" ]; then MODE="full"; else MODE="light"; fi
+          fi
+
+          # Build the CLI arguments as an array (safe with spaces in values).
+          ARGS=(--env production --currency usd --output-format json
+                --log-level "$LOG_LEVEL" --sheet-name "$SHEET_NAME")
+
+          if [ "$MODE" = "light" ]; then ARGS+=(--skip-excel); fi
+          if [ "$PUSH" = "true" ];  then ARGS+=(--push-sheets); fi
+          if [ "$DRY"  = "true" ];  then ARGS+=(--dry-run); fi
+
+          echo "Mode: $MODE"
+          echo "Command: python tracker.py ${ARGS[*]}"
+
+          python tracker.py "${ARGS[@]}"
+          CODE=$?
+
+          echo "mode=$MODE"      >> "$GITHUB_OUTPUT"
+          echo "exit_code=$CODE" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      # ── 4. Human-readable summary on the run page ───────────────────────
+      - name: Write job summary
+        if: always()
+        env:
+          MODE: ${{ steps.run.outputs.mode }}
+          CODE: ${{ steps.run.outputs.exit_code }}
+        run: |
+          {
+            echo "## CoinWatch pipeline run"
+            echo ""
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| Trigger | ${{ github.event_name }} |"
+            echo "| Mode | ${MODE:-n/a} |"
+            echo "| CLI exit code | ${CODE:-n/a} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          MANIFEST=$(ls -t data/final/run_manifest_*.json 2>/dev/null | head -n1 || true)
+          REPORT=$(ls -t data/final/quality_report_*.json 2>/dev/null | head -n1 || true)
+
+          if [ -n "$MANIFEST" ]; then
+            jq -r '"| Status | \(.status) |\n| Failed stage | \(.failed_stage // "none") |\n| Elapsed | \(.elapsed_seconds)s |\n| Soft failures | \(.soft_failures | join(", ") | if . == "" then "none" else . end) |"' "$MANIFEST" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          if [ -n "$REPORT" ]; then
+            {
+              echo ""
+              echo "### Data quality issues"
+              jq -r 'if (.issues_found | length) == 0 then "None" else (.issues_found[] | "- \(.description) (count: \(.count))") end' "$REPORT"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # ── 5. Keep the audit trail (the runner is wiped after the job) ─────
+      - name: Upload logs and audit files
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coinwatch-audit-${{ github.run_number }}
+          path: |
+            data/final/quality_report_*.json
+            data/final/run_manifest_*.json
+            logs/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # Private repos only: set UPLOAD_DELIVERABLES to "true" at the top.
+      - name: Upload deliverables (private repos only)
+        if: always() && env.UPLOAD_DELIVERABLES == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: coinwatch-deliverables-${{ github.run_number }}
+          path: |
+            data/final/*.csv
+            data/final/*.json
+            data/final/*.xlsx
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # ── 6. Remove secrets from the runner ───────────────────────────────
+      - name: Clean up credentials
+        if: always()
+        run: rm -f credentials/google_service_account.json data/raw/watchlist.csv
+
+      # ── 7. The gate: our own pass / warn / fail rule ────────────────────
+      #   exit 0 → green
+      #   exit 2 → green with a yellow warning annotation (partial delivery)
+      #   other  → red (job fails, GitHub emails you)
+      - name: Apply exit-code policy
+        env:
+          CODE: ${{ steps.run.outputs.exit_code }}
+        run: |
+          case "${CODE:-unknown}" in
+            0) echo "Pipeline succeeded." ;;
+            2) echo "::warning title=CoinWatch partial run::Delivered with warnings (a coin not found, or Excel/Sheets failed). See the job summary." ;;
+            *) echo "::error title=CoinWatch pipeline failed::Exit code ${CODE:-unknown}. See the job summary, logs, and artifacts."; exit 1 ;;
+          esac
+
+      # ── 8. Optional: dead-man's switch (success or partial only) ────────
+      - name: Ping healthcheck
+        env:
+          HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
+        run: |
+          if [ -z "${HEALTHCHECK_URL:-}" ]; then echo "No HEALTHCHECK_URL set. Skipping."; exit 0; fi
+          curl -fsS -m 10 --retry 3 "$HEALTHCHECK_URL" > /dev/null
+
+      # ── 9. Optional: Slack alert on failure ─────────────────────────────
+      - name: Notify Slack on failure
+        if: failure()
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          if [ -z "${SLACK_WEBHOOK_URL:-}" ]; then echo "No SLACK_WEBHOOK_URL set. Skipping."; exit 0; fi
+          curl -sS -X POST -H 'Content-type: application/json' \
+            --data "{\"text\":\"CoinWatch pipeline FAILED (run ${{ github.run_number }}): ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" \
+            "$SLACK_WEBHOOK_URL"
