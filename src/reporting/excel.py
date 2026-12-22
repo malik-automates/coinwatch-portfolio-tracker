@@ -14,7 +14,7 @@ Rules this workbook follows
 import json
 import logging
 from copy import copy
-from datetime import datetime, timezone, timedelta
+from datetime import timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
