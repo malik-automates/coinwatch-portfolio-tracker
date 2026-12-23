@@ -54,7 +54,8 @@ def stage(name: str, result: PipelineResult) -> Generator[None, None, None]:
     * stage, so the final error message always says WHERE it broke.
     """
     start = time.perf_counter()
-    log.info("▶  %s", name)
+    count = len(result.timings) + 1
+    log.info("▶ stage: %d [%s] starting...", count, name)
     try:
         yield
     except PipelineError:
