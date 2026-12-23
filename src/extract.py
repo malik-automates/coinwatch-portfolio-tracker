@@ -10,6 +10,7 @@ Failure policy implemented here:
 
 import json
 import logging
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -91,13 +92,44 @@ def extract(config: PipelineConfig, report: QualityReport) -> RawSources:
 
     # ── fetch coin details once: only for coins that exist (saves rate-limit budget) ───
     details_coin_path = config.cache_dir / "details_coin_id.json"
-    if details_coin_path.exists():
+
+    def _get_coin_details_json(coin_path: Path, returned_ids: set) -> dict:
+        if not coin_path.exists():
+            log.info(
+                "Coin details by Id not found - fetching new coin details from Coingecko..."
+            )
+            return {}
+
+        coin_details_json: dict[str, dict | None] = json.loads(
+            coin_path.read_text(encoding="utf-8")
+        )
+        file_age = datetime.now() - datetime.fromtimestamp(
+            details_coin_path.stat().st_mtime
+        )
+
+        if len(coin_details_json) != len(returned_ids):
+            log.info(
+                "Cached coin details by Id do not match the current returned Id - fetching new coin details from Coingecko..."
+            )
+            coin_path.unlink()
+            return {}
+
+        if file_age > timedelta(days=7):
+            log.info(
+                "Cached coin details by Id is older than 7 days - fetching new coin details from Coingecko..."
+            )
+            coin_path.unlink()
+            return {}
+
         log.info(
-            " 💾 Coin details by Id already cached - skipping fetching from Coingecko"
+            "Coin details by Id is still fresh and valid on cached - skipping fetching from Coingecko"
         )
-        details_by_id: dict[str, dict | None] = json.loads(
-            details_coin_path.read_text(encoding="utf-8")
-        )
+        return coin_details_json
+
+    coin_details = _get_coin_details_json(details_coin_path, returned_ids)
+
+    if coin_details:
+        details_by_id = coin_details
     else:
         details_by_id = get_coin_details_batch(sorted(returned_ids), config)
         details_coin_path.write_text(
