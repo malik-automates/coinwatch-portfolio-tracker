@@ -51,14 +51,14 @@ def test_clean_portfolio_applies_all_cleaning_steps_and_preserves_input(tmp_path
         [
             {
                 "coin_id": "bitcoin",
-                "ticker": "BTC",
+                "ticker": "btc",
                 "category": "Layer 1",
                 "quantity_held": 0.45,
                 "avg_purchase_price_usd": np.nan,
             },
             {
                 "coin_id": "ethereum",
-                "ticker": "ETH",
+                "ticker": "eth",
                 "category": "Payments",
                 "quantity_held": 0.0,
                 "avg_purchase_price_usd": 1000.0,
