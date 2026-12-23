@@ -73,7 +73,7 @@ jobs:
           GCP_SA_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
         run: |
           set -euo pipefail
-          mkdir -p data/raw credentials
+          mkdir -p data/raw data/credentials
 
           if [ -n "${WATCHLIST_B64:-}" ]; then
             echo "Watchlist: restoring from secret WATCHLIST_CSV_B64"
@@ -87,8 +87,8 @@ jobs:
           fi
 
           if [ -n "${GCP_SA_JSON:-}" ]; then
-            printf '%s' "$GCP_SA_JSON" > credentials/google_service_account.json
-            chmod 600 credentials/google_service_account.json
+            printf '%s' "$GCP_SA_JSON" > data/credentials/google_service_account.json
+            chmod 600 data/credentials/google_service_account.json
           else
             echo "::warning title=No Google credentials::GOOGLE_SERVICE_ACCOUNT_JSON is not set. --push-sheets will fail softly."
           fi
