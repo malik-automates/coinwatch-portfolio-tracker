@@ -100,7 +100,7 @@ jobs:
         id: run
         env:
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
-          GSHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GSHEET_FILE_ID: ${{ secrets.GSHEET_FILE_ID }}
           SCHEDULE: ${{ github.event.schedule }}
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
