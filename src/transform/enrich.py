@@ -78,7 +78,3 @@ def merge_all_sources(
     )
 
     return result
-
-
-def enrich_portfolio():
-    return
