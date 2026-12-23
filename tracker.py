@@ -60,28 +60,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-
-# from src.core.config import PipelineConfig
-# from src.core.models import QualityReport
-# from src.extract import extract
-# from src.load.loader import build_excel, push_to_sheet, save_dataset
-# from src.transform.transformer import transform
-
-# config = PipelineConfig()
-# report = QualityReport()
-
-# raw = extract(config, report)
-
-# result = transform(raw, report, config)
-
-# dataset = save_dataset(
-#     result.merged_df, "coinwatch_portfolio_tracker", config, "559026"
-# )["dataset"]
-
-# holding_xlsx = build_excel(dataset, config, "559026")
-
-# sheet_url = push_to_sheet(
-#     config, holding_xlsx, config.gsheets.credential, config.gsheets.sheet_id
-# )
-
-# print(sheet_url)
