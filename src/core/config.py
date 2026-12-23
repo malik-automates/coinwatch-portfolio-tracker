@@ -30,7 +30,7 @@ REPORT_DIR = BASE_DIR / "reports"
 # PRIORITY FILE PATH
 RAW_WATCHLIST_HOLDING_FILEPATH = RAW_DIR / "watchlist.csv"
 TRACKER_LOG_FILEPATH = LOG_DIR / "tracker.log"
-GOOGLE_CREDENTIAL_FILEPATH = DATA_DIR / "credential" / "google_service_account.json"
+GOOGLE_CREDENTIAL_FILEPATH = DATA_DIR / "credentials" / "google_service_account.json"
 GSHEET_ID = os.getenv("GSHEET_FILE_ID", "")
 
 
