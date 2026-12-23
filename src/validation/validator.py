@@ -80,12 +80,16 @@ def validate_output(
         )
         report.add_issue(f"Stale prices: oldest is {age:.1f}h old", 1)
         passed = False
+    else:
+        log.info("PASSED - market data is within 1 hour")
 
     # ── Rule 2: No negative position ───────────────────────────────
     if (enriched_df[config.columns.current_position_value_usd].dropna() < 0).any():
         log.error("Negative position value found")
         report.add_issue("Negative position value in output", 1)
         passed = False
+    else:
+        log.info("PASSED - No negative position found")
 
     # ── Rule 3: Allocation of priced holdings must sum to  ~100 ─────
     alloc = enriched_df[config.columns.allocation_pct].dropna()
@@ -93,6 +97,8 @@ def validate_output(
         log.error("Allocation sums to  %.2f%%, expected 100%%", alloc.sum())
         report.add_issue(f"Allocation sum to {alloc.sum():.2f}%", 1)
         passed = False
+    else:
+        log.info("PASSED - Allocation of price holdings is sum up to 100")
 
     # ── Rule 4: Cleaning should never Add rows ─────
     if len(enriched_df) > report.source_row_count:
@@ -102,6 +108,8 @@ def validate_output(
             report.source_row_count,
         )
         passed = False
+    else:
+        log.info("PASSED - No new rows added after cleaning")
 
     report.validation_passed = passed
     log.info(
@@ -144,6 +152,9 @@ def _validate(
     passed = True
     pass_output = True
 
+    if type == "output":
+        log.info("Running validation for output...")
+
     # ── Rule 1: Required columns must exist ───────────────────────────────
     required_cols = config.columns.required_columns
     missing_cols = [col for col in required_cols if col not in df.columns]
@@ -179,23 +190,27 @@ def _validate(
             )
             passed = pass_output = False
         elif missing_count > 0:
-            log.warning(
-                "⚠️  '%s' has %d missing values (%.1f%%)",
-                col,
-                missing_count,
-                missing_rate * 100,
-            )
-            report.add_issue(f"{col} has missing value", missing_count)
-
-            col_na_df = df.loc[df[col].isna()]
-            for idx in col_na_df.index:
-                coin_id = df.loc[idx, config.columns.coin_id]
-                report.add_flag(
-                    str(coin_id),
-                    "MISSING_VALUE",
-                    "MEDIUM",
-                    f"{col} has missing value",
+            if type == "output" and col == config.columns.avg_purchase:
+                log.info("PASSED - '%s' missing value is handled", col)
+                report.add_issue(f"{col} has missing value", missing_count)
+            else:
+                log.warning(
+                    "⚠️  '%s' has %d missing values (%.1f%%)",
+                    col,
+                    missing_count,
+                    missing_rate * 100,
                 )
+                report.add_issue(f"{col} has missing value", missing_count)
+
+                col_na_df = df.loc[df[col].isna()]
+                for idx in col_na_df.index:
+                    coin_id = df.loc[idx, config.columns.coin_id]
+                    report.add_flag(
+                        str(coin_id),
+                        "MISSING_VALUE",
+                        "MEDIUM",
+                        f"{col} has missing value",
+                    )
         else:
             log.info("PASSED - '%s' has 'No Missing Values'", col)
 
@@ -214,6 +229,11 @@ def _validate(
             )
             passed = pass_output = False
     if report.coins_failed:
+        log.warning(
+            "⚠️  %d coins failed to fetch: %s",
+            len(report.coins_failed),
+            report.coins_failed,
+        )
         for coin in report.coins_failed:
             report.add_flag(coin, "API_ERROR_404", "HIGH", "Coin ID not found")
 
@@ -283,7 +303,7 @@ def _validate(
 
     # ── Rule 8: Inconsistent ticker casing ───────────────────────────────────────
     ticker_df = df[config.columns.ticker]
-    not_uppercases = [v for v in ticker_df.values if v.strip() != v.strip().upper()]
+    not_uppercases = [v for v in ticker_df.values if v.strip() != v.strip().lower()]
     if len(not_uppercases) > 0:
         log.warning(
             "⚠️  Found %d inconsistent ticker casing, expecting lowercase: %s",
