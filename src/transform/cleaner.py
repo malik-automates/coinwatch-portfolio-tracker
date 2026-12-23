@@ -25,7 +25,7 @@ def handle_missing_value(df: pd.DataFrame, config: PipelineConfig) -> pd.DataFra
 # set all categories to uppercase
 def normalize_ticker(df: pd.DataFrame, config: PipelineConfig) -> pd.DataFrame:
     df = df.copy()
-    df[config.columns.ticker] = df[config.columns.ticker].str.strip().str.upper()
+    df[config.columns.ticker] = df[config.columns.ticker].str.strip().str.lower()
     return df
 
 
