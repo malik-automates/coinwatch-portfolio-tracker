@@ -122,9 +122,9 @@ jobs:
 
           # Build the CLI arguments as an array (safe with spaces in values).
           ARGS=(--env production --currency usd --output-format json
-                --log-level "$LOG_LEVEL" --sheet-name "$SHEET_NAME")
+                --log-level "$LOG_LEVEL")
 
-          if [ "$MODE" = "light" ]; then ARGS+=(--skip-excel); fi
+          if [ "$MODE" = "light" ]; then ARGS+=(); fi
           if [ "$PUSH" = "true" ];  then ARGS+=(--push-sheets); fi
           if [ "$DRY"  = "true" ];  then ARGS+=(--dry-run); fi
 
