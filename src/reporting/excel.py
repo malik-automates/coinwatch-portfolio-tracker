@@ -1158,7 +1158,7 @@ def build_portfolio_excel(df, out_path) -> Path:
     ws = db
     ws.sheet_view.showGridLines = False
     widths(ws, {"A": 2, **{col(i): 13 for i in range(2, 14)}})
-    banner(ws, "B1:M2", "Crypto Portfolio Dashboard - Interactive")
+    banner(ws, "B1:M2", "Crypto Portfolio Dashboard")
     ws.row_dimensions[1].height = 22
     ws.row_dimensions[2].height = 22
     put(
