@@ -171,9 +171,9 @@ pip install -r requirements.txt
 Copy-Item .env.example .env             # then paste your key into .env
 python script/create_watchlist.py       # generates a sample (synthetic) watchlist
 
-python tracker --dry-run                # safe: runs everything, writes nothing
+python tracker.py --dry-run                # safe: runs everything, writes nothing
 python tracker.py                       # real run - export an excel report without pushing to google sheets
-python tracker.py --push-sheets         # real run - export an excel report and push to google sheets
+python tracker.py --push-sheet          # real run - export an excel report and push to google sheets
 
 ```
 
