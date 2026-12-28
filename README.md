@@ -191,7 +191,7 @@ python script/create_watchlist.py && python tracker.py --dry-run
 | Flag | Purpose |
 | --- | --- |
 | `--dry-run` | Run all stages, write and push nothing |
-| `--push-sheets` | Update the Google Sheet |
+| `--push-sheet` | Update the Google Sheet |
 | `--output-format csv\|json` | Dataset format |
 | `--skip-validation` | Not recommended for production |
 | `--log-level DEBUG` | Verbose logging |
