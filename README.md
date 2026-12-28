@@ -1,8 +1,10 @@
+<div align="center">
+
 # 🪙 CoinWatch: Automated Crypto Portfolio Reporting
 
 **A self-running data pipeline that turns a messy holdings spreadsheet and a live market API into a validated Google Sheet (hourly) and a formatted Excel report (daily), with no manual work.**
 
-<div align="center">
+</div>
 
 [![Tests](https://github.com/malik-automates/coinwatch-portfolio-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/malik-automates/coinwatch-portfolio-tracker/actions/workflows/tests.yml)
 [![Hourly Pipeline](https://github.com/malik-automates/coinwatch-portfolio-tracker/actions/workflows/coinwatch-hourly.yml/badge.svg)](https://github.com/malik-automates/coinwatch-portfolio-tracker/actions/workflows/coinwatch-hourly.yml)
@@ -11,11 +13,11 @@
 [![License: MIT](https://img.shields.io/github/license/malik-automates/coinwatch-portfolio-tracker)](LICENSE)
 ![Last commit](https://img.shields.io/github/last-commit/malik-automates/coinwatch-portfolio-tracker)
 
-[**Business use case**](docs/use_case.md) · [**Sample output**](#-sample-output) · [**Quick start**](#-quick-start) · [**Hire me**](#-about-the-author)
+[**Business use case**](docs/use_case.md) |  [**Sample output**](#-sample-output) |  [**Quick start**](#-quick-start) |  [**Hire me**](#-about-the-author)
+
+**Coinwatch pipeline running end to end**
 
 <img src="docs/screenshots/pipeline_demo.gif" alt="CoinWatch pipeline running end to end" width="800">
-
-</div>
 
 ---
 
@@ -26,7 +28,7 @@
 > **It runs itself.** Open the [Actions tab](https://github.com/malik-automates/coinwatch-portfolio-tracker/actions) and you will see scheduled runs, not just code.
 
 | Skill | Where to see it |
-|---|---|
+| --- | --- |
 | **API integration** (auth, retries, rate limits, graceful failure) | [`src/api_client/coingecko/http.py`](src/api_client/coingecko/http.py) |
 | **ETL architecture** (extract, validate, transform, load) with one orchestrator | [`src/pipeline.py`](src/pipeline.py) |
 | **Data validation and quality reporting** | [`src/validation/validator.py`](src/validation/validator.py) |
@@ -60,7 +62,7 @@ An automated pipeline that:
 ### Results
 
 | Metric | Before | After |
-|---|---|---|
+| --- | --- | --- |
 | Portfolio refresh | ~55 min by hand | **40 seconds**, automated *(measured from `run_manifest`)* |
 | Pricing errors | Silent | Flagged in every quality report |
 | Mistyped / delisted coin | Corrupts the sheet | Flagged; the rest of the report still ships |
@@ -94,7 +96,7 @@ flowchart LR
 ## Engineering Decisions
 
 | Decision | Why it matters |
-|---|---|
+| --- | --- |
 | **Fatal vs. soft failures, decided up front** | A wrong number can cause a bad financial decision, so those failures stop the run. A mistyped coin or a failed Excel build only warns. |
 | **Meaningful exit codes** (`0` success, `1` failed, `2` partial) | Schedulers and CI can tell "delivered with warnings" from "broken." |
 | **Retry with exponential backoff; never retry a 404** | Survives rate limits and network blips without wasting quota on errors that cannot succeed. |
@@ -109,11 +111,15 @@ flowchart LR
 
 **Executive Summary (Excel):**
 
-![Excel executive summary](docs/screenshots/excel_executive_summary.png)
+<!-- ![Excel executive summary](docs/screenshots/excel_executive_summary.gif) -->
+<img src="docs/screenshots/excel_executive_summary.gif" alt="Excel executive summary" width="800">
 
 **Live Google Sheet (refreshed hourly):**
 
-![Google Sheet](docs/screenshots/google_sheet.png)
+<!-- ![Google Sheet](docs/screenshots/google_sheet.gif) -->
+<img src="docs/screenshots/google_sheet.gif" alt="Google Sheet" width="800">
+
+
 
 **Data-quality report (example):**
 
@@ -183,7 +189,7 @@ python script/create_watchlist.py && python tracker.py --dry-run
 ### CLI reference
 
 | Flag | Purpose |
-|---|---|
+| --- | --- |
 | `--dry-run` | Run all stages, write and push nothing |
 | `--push-sheets` | Update the Google Sheet |
 | `--output-format csv\|json` | Dataset format |
@@ -204,7 +210,7 @@ pytest tests/ -v
 ## Automation (GitHub Actions)
 
 | Workflow | Schedule | What it does |
-|---|---|---|
+| --- | --- | --- |
 | [`coinwatch-hourly.yml`](.github/workflows/coinwatch-hourly.yml) | Hourly (light) + daily 07:17 UTC (full) | Runs the pipeline, pushes to Google Sheets, uploads logs and audit files, writes a job summary |
 | [`tests.yml`](.github/workflows/tests.yml) | Every push and pull request | Runs the pytest suite and a CLI smoke test |
 
@@ -302,6 +308,6 @@ Released under the [MIT License](LICENSE).
 
 I build **automated data pipelines, API integrations, and reporting systems** that replace manual spreadsheet work: data cleaning, ETL automation, Excel and Google Sheets reporting.
 
-📫 **Let's talk:** [Upwork profile](https://www.upwork.com/freelancers/MY_PROFILE) · [LinkedIn](https://www.linkedin.com/in/MY_PROFILE) · malikings44@gmail.com
+📫 **Let's talk:** [Upwork profile](https://www.upwork.com/freelancers/MY_PROFILE) · [LinkedIn](https://www.linkedin.com/in/MY_PROFILE) · <malikings44@gmail.com>
 
 *If you have a manual reporting process that eats someone's morning, I would like to hear about it.*
