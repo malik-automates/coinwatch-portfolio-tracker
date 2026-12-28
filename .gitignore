@@ -15,7 +15,6 @@ reports/
 # Generated Reports
 *.xlsx
 data/
-docs/
 starter_docs/
 
 # scripts
