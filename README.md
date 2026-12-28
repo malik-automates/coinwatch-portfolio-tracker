@@ -4,7 +4,6 @@
 
 **A self-running data pipeline that turns a messy holdings spreadsheet and a live market API into a validated Google Sheet (hourly) and a formatted Excel report (daily), with no manual work.**
 
-</div>
 
 [![Tests](https://github.com/malik-automates/coinwatch-portfolio-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/malik-automates/coinwatch-portfolio-tracker/actions/workflows/tests.yml)
 [![Hourly Pipeline](https://github.com/malik-automates/coinwatch-portfolio-tracker/actions/workflows/coinwatch-ci.yml/badge.svg)](https://github.com/malik-automates/coinwatch-portfolio-tracker/actions/workflows/coinwatch-ci.yml)
@@ -13,7 +12,10 @@
 [![License: MIT](https://img.shields.io/github/license/malik-automates/coinwatch-portfolio-tracker)](LICENSE)
 ![Last commit](https://img.shields.io/github/last-commit/malik-automates/coinwatch-portfolio-tracker)
 
-[**Business use case**](docs/use_case.md) |  [**Sample output**](#-sample-output) |  [**Quick start**](#-quick-start) |  [**Hire me**](#-about-the-author)
+[**Business use case**](docs/use_case.md) |  [**Sample output**](#sample-output) |  [**Quick start**](#quick-start) |  [**Hire me**](#about-the-author)
+
+</div>
+---
 
 **Coinwatch pipeline running end to end**
 
