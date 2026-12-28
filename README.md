@@ -7,7 +7,7 @@
 </div>
 
 [![Tests](https://github.com/malik-automates/coinwatch-portfolio-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/malik-automates/coinwatch-portfolio-tracker/actions/workflows/tests.yml)
-[![Hourly Pipeline](https://github.com/malik-automates/coinwatch-portfolio-tracker/actions/workflows/coinwatch-hourly.yml/badge.svg)](https://github.com/malik-automates/coinwatch-portfolio-tracker/actions/workflows/coinwatch-hourly.yml)
+[![Hourly Pipeline](https://github.com/malik-automates/coinwatch-portfolio-tracker/actions/workflows/coinwatch-ci.yml/badge.svg)](https://github.com/malik-automates/coinwatch-portfolio-tracker/actions/workflows/coinwatch-ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11-3776AB?logo=python&logoColor=white)
 ![pandas](https://img.shields.io/badge/pandas-2.2-150458?logo=pandas&logoColor=white)
 [![License: MIT](https://img.shields.io/github/license/malik-automates/coinwatch-portfolio-tracker)](LICENSE)
