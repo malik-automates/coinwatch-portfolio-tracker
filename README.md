@@ -15,7 +15,6 @@
 [**Business use case**](docs/use_case.md) |  [**Sample output**](#sample-output) |  [**Quick start**](#quick-start) |  [**Hire me**](#about-the-author)
 
 </div>
----
 
 **Coinwatch pipeline running end to end**
 
